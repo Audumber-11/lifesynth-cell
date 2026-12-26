@@ -437,6 +437,44 @@ body.booting .boot-float.show { opacity: 1; visibility: visible; transform: tran
   #toasts { top: 164px; }
   .drawer { max-width: calc(100vw - 20px); } /* settings is reachable now, so its drawer must fit too */
 }
+/* Phones: the dish toolbar is one row that you swipe sideways, and the inspector is a sheet along the
+   bottom, so the dish stays in view between them. Every control keeps its label and its tooltip. */
+@media (max-width: 690px) {
+  /* Toolbar: one row, 47px tall. It keeps its full width while the inspector is open. A fade at the right
+     edge (::after, pinned there until the row ends) shows that it goes on; ::before is the left inset. */
+  #toolbar, #right:not(.hidden) ~ #toolbar {
+    left: 10px; right: 10px; max-width: none; flex-wrap: nowrap; gap: 12px; padding: 6px 0;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+    scroll-snap-type: x proximity; scroll-padding-inline: 10px;
+  }
+  #toolbar::-webkit-scrollbar { display: none; }
+  #toolbar::before, #toolbar::after { content: ""; flex: none; align-self: stretch; margin: -6px 0; position: sticky; z-index: 1; pointer-events: none; }
+  #toolbar::before { width: 10px; margin-right: -12px; left: 0; background: linear-gradient(90deg, rgba(8, 22, 32, 0.9), rgba(8, 22, 32, 0)); }
+  #toolbar::after { width: 30px; margin-left: -12px; right: 0; background: linear-gradient(90deg, rgba(8, 22, 32, 0), rgba(8, 22, 32, 0.92) 70%); }
+  #toolbar .group { flex: none; flex-wrap: nowrap; }
+  #toolbar .group > *, .spawn > * { flex: none; scroll-snap-align: start; }
+  #toolbar button, #toolbar select, #toolbar .chip { height: 33px; white-space: nowrap; }
+  #toolbar .group-label { white-space: nowrap; }
+  #tools:not(.hidden) + .group { padding-left: 12px; border-left: 1px solid var(--line); }
+  #sel-archetype { max-width: 196px; text-overflow: ellipsis; } /* room for the species name; the picker lists the roles too */
+  #tools button.active { box-shadow: 0 0 0 1px var(--accent), 0 0 10px var(--accent-glow); } /* the row clips a wider glow */
+
+  /* Inspector: a sheet at the bottom, at most 42% of the screen, centred and no wider than 520px.
+     Its header (name, follow, close) stays at the top while the rest scrolls. */
+  #right {
+    top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-width: 520px; margin: 0 auto; padding: 0 12px 12px;
+    max-height: min(42vh, calc(100vh - 170px)); max-height: min(42dvh, calc(100dvh - 170px));
+    overscroll-behavior: contain; box-shadow: 0 -8px 36px rgba(0, 0, 0, 0.45); transition: max-height 0.25s var(--ease);
+    background: rgba(8, 22, 32, 0.92); /* it sits over the busiest part of the dish */
+  }
+  /* while the camera follows the organism, the sheet is shorter so the organism stays in view above it */
+  #right:has(#insp-follow.active) { max-height: min(30vh, calc(100vh - 170px)); max-height: min(30dvh, calc(100dvh - 170px)); }
+  #right .insp-head {
+    position: sticky; top: 0; z-index: 2; margin: 0 -12px 8px; padding: 12px 12px 8px;
+    background: var(--panel-solid); border-bottom: 1px solid var(--line);
+  }
+  #right svg.body, #right svg.brain { display: block; max-width: 400px; margin: 0 auto; }
+}
 @media (max-width: 400px) {
   .transport { gap: 4px; }
   .speed { padding-left: 0; }

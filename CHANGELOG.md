@@ -63,6 +63,10 @@ v0.1 load with them.
 - The top bar fits on phones. At 690px wide and below it takes two rows (the tabs and engine status,
   then the day and the time controls), so play, step, speed, settings and help are no longer cut off.
   The settings drawer fits narrow screens too.
+- The dish toolbar and the organism inspector fit on phones. At 690px wide and below the toolbar is one
+  row that you swipe sideways, instead of up to six rows over the dish, and the inspector is a sheet
+  along the bottom of the screen, with the organism's name, follow and close buttons always in view.
+  The sheet gets shorter while the camera follows an organism, so the organism stays in sight.
 - The frontend builds with Vite 8 (was 6), and CI uploads artifacts with `actions/upload-artifact` v7.
 
 ### Fixed

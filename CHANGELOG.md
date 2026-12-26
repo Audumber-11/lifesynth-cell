@@ -70,6 +70,9 @@ v0.1 load with them.
   row that you swipe sideways, instead of up to six rows over the dish, and the inspector is a sheet
   along the bottom of the screen, with the organism's name, follow and close buttons always in view.
   The sheet gets shorter while the camera follows an organism, so the organism stays in sight.
+- The CA Lab bar fits on phones. At 690px wide and below it is in rows: the rule and the pattern; reset,
+  play and speed; the two Lenia sliders side by side, with longer tracks; then the status line. On a
+  375px phone it takes 4 rows instead of 5 (6 at 320px). Pop-ups now open below the bar, not on top of it.
 - The frontend builds with Vite 8 (was 6), and CI uploads artifacts with `actions/upload-artifact` v7.
 
 ### Fixed

@@ -491,6 +491,20 @@ body.booting .boot-float.show { opacity: 1; visibility: visible; transform: tran
   }
   #right svg.body, #right svg.brain { display: block; max-width: 400px; margin: 0 auto; }
 }
+/* Phones: the CA Lab bar wraps into rows: the rule and pattern, then reset, play and speed (as many as fit),
+   then the Lenia sliders side by side, then the status line. Nothing scrolls sideways, so a drag on a slider
+   only moves the slider. Toasts open below the bar (app.js keeps --labbar-bottom up to date). */
+@media (max-width: 690px) {
+  #labbar { right: 10px; max-width: none; padding: 6px 10px; gap: 6px; }
+  #labbar > .group:first-child { display: contents; } /* its controls wrap with the rest of the bar */
+  #labbar button, #labbar select { height: 33px; }
+  #labbar input[type=range] { flex: 1 1 0; width: 0; min-width: 56px; height: 28px; margin: 0; } /* taller to touch */
+  #labbar > .group:first-child > label { flex: 1 1 120px; } /* speed takes the rest of its row */
+  #lab-params { flex: 1 1 100%; flex-wrap: nowrap; gap: 12px; }
+  #lab-params label { flex: 1 1 0; min-width: 0; }
+  #lab-info { flex: 1 1 100%; font-size: 11.5px; line-height: 1.35; }
+  body:has(#labbar:not(.hidden)) #toasts { top: calc(var(--labbar-bottom, 270px) + 10px); }
+}
 @media (max-width: 400px) {
   .transport { gap: 4px; }
   .speed { padding-left: 0; }

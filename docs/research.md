@@ -85,7 +85,7 @@ genes, metabolism and selection.
 | Metabolism | ~ abstract | ~ | ✗ | ✓ Kleiber, Q10, Michaelis–Menten, self-shading |
 | Homeostasis | ✓ | ~ | ✗ | ✓ energy and health, repair |
 | Growth & development | ~ | ~ | ✗ | ✓ body-plan genes |
-| Reproduction | ✓ | ✓ | ~ | ✓ fission and sex |
+| Reproduction | ✓ | ✓ | ~ | ✓ budding and sex |
 | Heredity & mutation | ✓ | ~ | ✗ | ✓ incl. evolvable mutation rate and gene duplication |
 | Response to stimuli | ✓ | ~ | ✗ | ✓ 27 senses, RNN |
 | Adaptation / evolution | ✓ | ✓ | ✗ | ✓ speciation and phylogeny |

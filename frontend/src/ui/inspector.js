@@ -27,6 +27,7 @@ function summary(d) {
   if (d.health < 0.5) parts.push("It is <b>injured</b>.");
   if (e < 0.2) parts.push("It is <b>starving</b>.");
   else if (e > 0.7) parts.push("It is well fed and close to reproducing.");
+  if (d.gut > 0.05) parts.push(`It is digesting ${d.gut.toFixed(1)} units of food in its vacuoles.`);
   if (d.children) parts.push(`It has had ${d.children} offspring${d.kills ? ` and caught ${d.kills} prey` : ""}.`);
   return parts.join(" ");
 }
@@ -56,7 +57,11 @@ export class Inspector {
         return `<span data-tip="${esc(tr.desc)}">${esc(tr.name.replace(/_/g, " "))}</span><div class="bar"><i style="width:${d.traits_normalised[i] * 100}%;background:hsl(${190 - i * 14},70%,55%)"></i></div><span class="v">${shown}</span>`;
       })
       .join("");
-    const lineage = d.lineage.map((s) => `<b>${esc(s.name)}</b>`).join(" ← ");
+    const species = d.lineage.map((s) => `<b>${esc(s.name)}</b>`).join(" ← ");
+    const parents = d.parent < 0 ? "a founder (no parent in the dish)"
+      : d.parent2 >= 0 ? `organisms #${d.parent} × #${d.parent2} (sexual)` : `organism #${d.parent} (budding)`;
+    const barcode = d.barcode ? `<div class="barcode" data-tip="A neutral 64-letter DNA marker inherited from one parent. It mutates at a steady rate and has no effect on the organism, so the number of differences between two barcodes shows how long ago their lineages split (a molecular clock).">barcode <code>${d.barcode.match(/.{1,16}/g).join(" ")}</code></div>` : "";
+    const lineage = `${species || "–"}<div>Offspring of ${parents}.</div>${barcode}`;
     const sec = (key, title, sub) => `<h3>${title} <small>${sub}</small><button class="info" data-tip="${esc(SECTION_TIPS[key])}">${icon("info")}</button></h3>`;
     this.root.innerHTML = `
       <div class="insp-head">
@@ -89,7 +94,7 @@ export class Inspector {
       <div class="insp-section">${sec("body", "Body plan", "how it develops from one cell")}${this.bodySvg(d, types)}</div>
       <div class="insp-section">${sec("brain", "Brain", `working live · ${this.info.brain.weights} synapses`)}${this.brainSvg(d.brain)}</div>
       <div class="insp-section">${sec("genome", "Genome", "inherited traits")}<div class="bars">${traitsHtml}</div></div>
-      <div class="insp-section">${sec("lineage", "Lineage", "where it came from")}<div class="lineage">${lineage || "–"}</div></div>`;
+      <div class="insp-section">${sec("lineage", "Lineage", "where it came from")}<div class="lineage">${lineage}</div></div>`;
     this.root.querySelector("#insp-close").onclick = () => this.onClose();
     this.root.querySelector("#insp-follow").onclick = () => {
       this.follow = !this.follow;

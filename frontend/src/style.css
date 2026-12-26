@@ -110,6 +110,8 @@ output { font-family: var(--mono); font-size: 11px; color: var(--muted); min-wid
 .insp-section { margin-top: 12px; }
 .lineage { font-size: 11.5px; color: var(--muted); }
 .lineage b { color: var(--text); font-style: italic; font-weight: 500; }
+.lineage div { margin-top: 4px; }
+.lineage .barcode code { font: 10.5px var(--mono); color: var(--text); letter-spacing: .02em; word-spacing: 2px; }
 svg.brain text { fill: var(--muted); font: 9px var(--mono); }
 svg.body text { fill: var(--muted); font: 9px var(--mono); }
 .close { background: transparent; border: none; font-size: 15px; padding: 2px 6px; }
@@ -126,6 +128,12 @@ svg.body text { fill: var(--muted); font: 9px var(--mono); }
 .param label { font-size: 12px; }
 .param .desc { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
 .param input[type=range] { grid-column: 1 / -1; width: 100%; }
+.param .ev { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px; font-size: 9.5px; line-height: 15px;
+  text-transform: uppercase; letter-spacing: .05em; vertical-align: 1px; border: 1px solid currentColor; }
+.ev-validated { color: #5fd16b; }
+.ev-plausible { color: #e8c35a; }
+.ev-placeholder { color: #9aa6ad; }
+.param .desc .unit, .param .desc .src { opacity: .85; }
 .overlay { position: fixed; inset: 74px 10px 10px 10px; z-index: 15; background: rgba(4, 14, 20, .94); border: 1px solid var(--line);
   border-radius: var(--radius); overflow: auto; padding: 22px 26px; }
 .overlay .close { position: absolute; top: 12px; right: 14px; }
@@ -137,7 +145,8 @@ svg.body text { fill: var(--muted); font: 9px var(--mono); }
 .principle p { margin: 4px 0; color: #b6cdd2; }
 .principle code { font-family: var(--mono); font-size: 11.5px; color: var(--accent); }
 .principle .ref { font-size: 11px; color: var(--muted); }
-#tree-canvas { width: 100%; height: calc(100% - 70px); display: block; }
+#tree-canvas { width: 100%; height: calc(100% - 110px); display: block; }
+.overlay .sub.exports { margin-top: -10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 .connect { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #06202c, #010407 70%); z-index: 50; }
 .connect-card { text-align: center; max-width: 440px; padding: 30px; }

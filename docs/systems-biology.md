@@ -26,7 +26,7 @@ and an experiment takes about one second.
 
 | Layer | What is simulated | Equation (per gene *i*) |
 |---|---|---|
-| Genome | promoter strength, transcription-factor binding sites, ribosome-binding site, an abridged coding sequence | edits change α, regulation, translation, activity and stability |
+| Genome | promoter strength, transcription-factor binding sites, ribosome-binding site, a short placeholder coding sequence (randomly generated, read with the real genetic code) | edits change α, regulation, translation, activity and stability |
 | Transcriptome | mRNA made by RNA polymerase, degraded and diluted | `dmᵢ/dt = αᵢ·promoterᵢ·Π hᵢⱼ(TFⱼ)·ATP/(K+ATP) − (δm/stabilityᵢ + μ)·mᵢ` |
 | Proteome | ribosomes, themselves gene products, shared by all mRNAs | `dpᵢ/dt = v_tl·mᵢ/(K+Σm) − (δpᵢ·(1+ROS/K) + μ)·pᵢ` |
 | Metabolome | Michaelis–Menten reactions catalysed by the proteins | e.g. `v_resp = k·GAPDH·S/(K+S)·ADP/(K+ADP)` |
@@ -97,9 +97,11 @@ code. The model then classifies each change in HGVS notation (den Dunnen et al. 
 - **Omics tab**: log₂ fold change (edited ÷ wild type) for the transcriptome, proteome,
   metabolome and fluxome. Hover for absolute values.
 - **Time course tab**: the response to the perturbation (dashed = wild type, solid = edited).
-- **Phenotype & ecology tab**: whole-cell traits, and the six multipliers that carry the
-  phenotype into the dish: photosynthesis, digestion, swimming, storage, growth speed and
-  sensitivity to bright light.
+- **Phenotype & ecology tab**: traits of the cell as a whole, and the six multipliers that carry
+  the phenotype into the dish: photosynthesis, digestion, swimming, storage, upkeep cost and
+  sensitivity to bright light. Upkeep is the part of a growth change that the cell's income does
+  not explain: a strain that grows at half speed on the same income pays double maintenance in
+  the dish (income ratio ÷ growth ratio, from ⅓ to 5).
 - **⤓ CSV** exports every table and time series for analysis in R, Python or a spreadsheet.
 
 ## 4. From genotype to fitness: competition assays
@@ -115,7 +117,7 @@ s ≈ [ ln(N_edited(t)/N_edited(0)) − ln(N_control(t)/N_control(0)) ] / t
 ```
 
 A mutation can look harmful in the cell and still win in the ecosystem, or the reverse.
-Faster swimming, for example, can outweigh slower growth. This is the whole point of systems
+Faster swimming, for example, can outweigh a higher upkeep. This is the whole point of systems
 biology: **phenotype and fitness emerge from the system, not from a single gene.**
 
 ## 5. Classroom exercises

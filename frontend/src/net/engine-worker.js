@@ -71,6 +71,7 @@ def request(method, path, body_json):
         elif p == "/api/events": out = api.events(w, int(q.get("since", 0)))
         elif p == "/api/phylogeny": out = api.phylogeny(w, int(q.get("min_peak", 3)))
         elif p == "/api/species": out = api.species_list(w, q.get("alive") == "true")
+        elif p.startswith("/api/export/"): out = api.export(w, p.rsplit("/", 1)[1], int(q.get("min_peak", 0)))
         elif p.startswith("/api/organism/"):
             out = api.organism_detail(w, int(p.rsplit("/", 1)[1]))
             if out is None: return json.dumps({"status": 404, "detail": "organism not found (it may have died)"})

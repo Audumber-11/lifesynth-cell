@@ -169,9 +169,11 @@ class SpeciesRegistry:
     def from_state(cls, meta: dict, arrays: dict[str, np.ndarray]) -> SpeciesRegistry:
         reg = cls(float(meta["threshold"]))
         reg.next_id = int(meta["next_id"])
+        blank = Genomes.empty(1).as_dict()
         for d in meta["species"]:
             sid = int(d["id"])
-            founder = Genomes(**{k: arrays[f"sp{sid}_{k}"] for k in Genomes.empty(0).as_dict()})
+            # Fields added after a snapshot was written (e.g. the barcode) fall back to blanks.
+            founder = Genomes(**{k: arrays.get(f"sp{sid}_{k}", blank[k]) for k in blank})
             reg.species[sid] = Species(
                 id=sid, parent=int(d["parent"]), born=int(d["born"]), name=d["name"], hue=float(d["hue"]),
                 diet=float(d["diet"]), cells=int(d["cells"]), founder=founder, extinct=d["extinct"],

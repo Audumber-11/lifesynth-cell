@@ -4,8 +4,34 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+Phase 1: biology fixes that a reviewer would catch, a faster first minute in the web app, and an easier path
+for contributors. Settings that reproduce v0.1.0 exactly are in `config.LEGACY_V0_1`, and snapshots saved by
+v0.1 load with them.
 
 ### Added
+- **Food vacuoles and handling time**: everything eaten is digested into the reserve at a limited rate
+  (`digestion_rate`), and an organism with full vacuoles (`gut_capacity`) stops feeding and attacking until it
+  has digested. Predators therefore have a saturating (Holling type II) functional response.
+- **Engulfment**: a phagocyte can swallow touching prey whole if it weighs no more than one of its cells
+  (`engulf_ratio`) and has no spines; the whole prey is assimilated and no corpse is left. A colony is
+  therefore a refuge from small engulfers (Boraas et al. 1998).
+- A single-celled engulfer archetype (*Phagomonas vorax*, modelled on *Ochromonas*) and a `phagotrophy`
+  preset that pairs it with the ancestral protist.
+- **Saturating light response with photoinhibition** for photocytes and algae (`light_saturation`,
+  `photoinhibition`; Jassby & Platt 1976; Platt et al. 1980).
+- **A neutral 64-nucleotide DNA barcode** in every genome, inherited from one parent and mutating at a fixed
+  `barcode_mutation_rate` (a molecular clock). Organisms record both parents (`parent2`).
+- **Tree exports**: the species tree as Newick or in the ALife phylogeny standard, and the living population with
+  barcodes (`GET /api/export/{newick|alife|population}`, buttons in the Phylogeny panel, and `phylogeny.csv`,
+  `tree.nwk` and `population.csv` from `lifesynth run`). `lifesynth run --genealogy` records every organism born.
+- **Evidence labels**: every parameter now has a unit, an evidence label (validated, plausible or placeholder)
+  and a source, shown in the settings panel. `lifesynth params` prints them as a table.
+- `docs/odd.md`: the model described in the standard ODD protocol, with a parameter table generated from the code.
+- A `births_blocked` count in the statistics: reproduction attempts refused because the population is at
+  `max_organisms`, so analyses can tell when that computational guard, rather than biology, limits growth.
+- `experiments/size_refuge_on.toml`, the control for `size_refuge_off.toml`, and `experiments/phagotrophy.toml`.
+- `experiments/legacy_v0_1.toml`: the v0.1.0 rules, to reproduce older runs exactly.
+- The organism inspector shows both parents, the barcode and the food being digested.
 - Contributor setup: a dev container for GitHub Codespaces, pre-commit hooks that run CI's Ruff check,
   `CODEOWNERS`, `GOVERNANCE.md` (how decisions are made, a science advisory group, what a biology change
   must include, and credit as release authors in `CITATION.cff`), and a reworked `CONTRIBUTING.md` with a
@@ -14,6 +40,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
   expected pattern or validation test, and references.
 
 ### Changed
+- **Metabolic scaling**: the default `kleiber_exponent` is now 1, so every cell pays its own upkeep, as in
+  protists (DeLong et al. 2010). The ¾ power of Kleiber's law gave colonies a free economy of scale.
+- **Swimming is overdamped** (`low_reynolds`): velocity follows thrust at once and stops when thrust stops.
+- **Gene Lab → dish**: the "growth" multiplier, which only shortened timers and had no measurable effect in the
+  dish, is replaced by an **upkeep** multiplier on basal cost: the part of a growth change that the cell's income
+  does not explain. A strain that grows at half speed on the same income pays double upkeep.
+- Kills are credited only to an attacker whose bite landed within about 20 ticks of the death, or to the engulfer.
+- Honest names: the founder formerly called LUCA is the **ancestral protist** (it photosynthesises and engulfs
+  food); asexual reproduction is **budding**; the Gene Lab is a **coarse-grained resource-allocation model**, not
+  a whole-cell model, and its gene sequences are labelled as randomly generated placeholders.
+- `lifesynth run` writes `history.csv` as it goes, so runs of any length keep their whole time series (the
+  in-memory history keeps only the latest 4,000 samples).
+- Snapshot format version 2 (barcode, second parent, food vacuoles, upkeep multiplier). Version 1 snapshots still
+  load.
 - Web app start-up: a first visit opens the welcome at once. With no server (as on GitHub Pages) the
   in-browser engine starts by itself and shows its download as a progress bar by stage. A short
   recording of the real engine plays in the dish until it is ready; `frontend/scripts/record_preview.py`
@@ -23,6 +63,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The top bar fits on phones. At 690px wide and below it takes two rows (the tabs and engine status,
   then the day and the time controls), so play, step, speed, settings and help are no longer cut off.
   The settings drawer fits narrow screens too.
+- The frontend builds with Vite 8 (was 6), and CI uploads artifacts with `actions/upload-artifact` v7.
 
 ## [0.1.0] - 2026-11-30
 First public release.

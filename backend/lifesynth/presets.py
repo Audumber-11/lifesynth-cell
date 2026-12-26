@@ -2,9 +2,11 @@
 
 Archetypes are hand-designed founders, a starting point for evolution and not a target.
 Each one is a hypothesis about a viable lifestyle: a swimming phototroph colony, a sessile
-producer, a grazer, a defended mixotroph and a predator. ``LUCA`` (Last Universal Common
-Ancestor) is a single undifferentiated protocyte. The 'primordial' preset seeds only LUCA,
-so multicellularity has to evolve from scratch.
+producer, a grazer, a defended mixotroph and two predators. The ancestral protist (key
+``luca`` for compatibility) is a single undifferentiated protocyte. It photosynthesises,
+swims and engulfs food, so it stands for an early eukaryote, not for the Last Universal
+Common Ancestor. The 'primordial' preset seeds only this ancestor, so multicellularity has
+to evolve from scratch.
 
 Want to propose a new archetype? Add it to ``ARCHETYPES`` and open a pull request (see
 CONTRIBUTING.md). It will appear in the frontend's spawn menu automatically.
@@ -25,7 +27,16 @@ from .celltypes import PHAGOCYTE as PHA
 from .celltypes import PHOTOCYTE as PHO
 from .celltypes import PROTOCYTE as PRO
 from .celltypes import SPINOCYTE as SPI
-from .genome import MAX_CELLS, N_TRAITS, TRAITS, Genomes, encode_trait, layout, mutate
+from .genome import (
+    MAX_CELLS,
+    N_TRAITS,
+    TRAITS,
+    Genomes,
+    encode_trait,
+    founder_barcode,
+    layout,
+    mutate,
+)
 
 DEFAULT_TRAITS = {
     "size": 1.0,
@@ -94,6 +105,19 @@ def hunter_brain() -> np.ndarray:
     return b.build()
 
 
+def engulfer_brain() -> np.ndarray:
+    b = BrainBuilder()
+    b.sense("org_sin", 0, 3.0).act(0, "turn", 2.2)  # pursue
+    b.sense("bias", 1, 0.7).sense("org_near", 1, 1.0).act(1, "thrust", 1.4)
+    b.sense("clock", 2, 1.5).act(2, "turn", 0.5)  # wander when nothing is in range
+    _common(b)
+    # Attack what is close, not kin and smaller than itself (``org_size`` < 0 for smaller cells).
+    b.sense("org_near", 4, 3.0).sense("org_kin", 4, -3.0).sense("org_size", 4, -2.0).hidden_bias(4, -0.5)
+    b.act(4, "attack", 2.5)
+    b.out_bias("attack", 1.7)
+    return b.build()
+
+
 @dataclass(frozen=True)
 class Archetype:
     key: str
@@ -114,6 +138,7 @@ class Archetype:
             g.bp_type[0, k] = ctype
         g.bp_len[0] = len(self.cells)
         g.brain[0] = self.brain()
+        g.barcode[0] = founder_barcode(self.key)
         return g
 
     def describe(self) -> dict:
@@ -135,7 +160,8 @@ ARCHETYPES: dict[str, Archetype] = {
     for a in [
         Archetype(
             "luca", "Protomonas primordialis", "ancestor",
-            "A single undifferentiated protocyte, the last universal common ancestor of this world.",
+            "The ancestral protist: a single undifferentiated protocyte that photosynthesises, swims and "
+            "engulfs food a little of each. Every other lifestyle can evolve from it.",
             {}, ((-1, 0, PRO),), luca_brain,
         ),
         Archetype(
@@ -177,6 +203,14 @@ ARCHETYPES: dict[str, Archetype] = {
             ((-1, 0, LIP), (0, 0, PHA), (0, 1, PHA), (0, 3, FLA), (0, 4, FLA), (0, 5, OCU)),
             hunter_brain,
         ),
+        Archetype(
+            "engulfer", "Phagomonas vorax", "carnivore",
+            "A single-celled phagotrophic flagellate that swallows smaller cells whole, like Ochromonas "
+            "eating Chlorella (Boraas et al. 1998). Colonies too big to swallow are safe from it.",
+            {"size": 1.35, "hue": 0.88, "diet": 0.85, "repro_threshold": 0.6, "offspring_investment": 0.4,
+             "lifespan": 9000.0},
+            ((-1, 0, PRO),), engulfer_brain,
+        ),
     ]
 }
 
@@ -185,6 +219,8 @@ WORLD_PRESETS: dict[str, list[tuple[str, float]]] = {
                   ("spinoid", 0.08), ("hunter", 0.07)],
     "primordial": [("luca", 1.0)],
     "predator_prey": [("grazer", 0.6), ("chlorococcus", 0.2), ("hunter", 0.2)],
+    # The ancestral protist with a gape-limited predator: does predation select for colonies?
+    "phagotrophy": [("luca", 0.85), ("engulfer", 0.15)],
 }
 
 
@@ -198,12 +234,14 @@ def _split(total: int, mix: list[tuple[str, float]]) -> list[tuple[str, int]]:
 
 
 def seed_archetype(world, key: str, n: int, pos: np.ndarray | None = None, species: int | None = None,
-                   jitter: float = 0.5, strain: int = 0, vmult=None) -> np.ndarray:
+                   jitter: float = 0.5, strain: int = 0, vmult=None, barcode=None) -> np.ndarray:
     """Spawn ``n`` developed organisms of an archetype, paying for them from dissolved nutrients."""
     arch = ARCHETYPES[key]
     if n <= 0:
         return np.zeros(0, np.int64)
     base = arch.genome()
+    if barcode is not None:
+        base.barcode[0] = barcode
     if species is None:
         existing = [s for s in world.species.species.values() if s.name == arch.name and s.parent == -1]
         species = existing[0].id if existing else world.species.create(base, -1, world.tick, name=arch.name)
@@ -239,14 +277,19 @@ def populate(world, preset: str) -> None:
 
 
 def abiogenesis(world) -> None:
-    """Life re-emerges after an extinction: a new LUCA lineage appears."""
+    """Life re-emerges after an extinction: a new lineage of the ancestral protist appears."""
     arch = ARCHETYPES["luca"]
-    sid = world.species.create(arch.genome(), -1, world.tick, name=f"{arch.name} (re-seeded)")
+    founder = arch.genome()
+    # A new lineage, unrelated to the old one. (Hashed rather than drawn, so that re-seeding
+    # does not shift the random-number stream.)
+    founder.barcode[0] = founder_barcode(f"reseed-{world.tick}-{world.species.next_id}")
+    sid = world.species.create(founder, -1, world.tick, name=f"{arch.name} (re-seeded)")
     try:
-        seed_archetype(world, "luca", 24, species=sid, jitter=1.0)
+        seed_archetype(world, "luca", 24, species=sid, jitter=1.0, barcode=founder.barcode[0])
     except ValueError:
         return
-    world.log_event("abiogenesis", "Life was re-seeded after a collapse: a new LUCA lineage appears.", species=sid)
+    world.log_event("abiogenesis", "Life was re-seeded after a collapse: a new lineage of the ancestral protist "
+                    "appears.", species=sid)
 
 
 def describe() -> dict:

@@ -11,7 +11,7 @@ const GLOSSARY = {
   Transcriptome: "All the mRNA in the cell: which genes are being read, and how strongly, right now.",
   Proteome: "All the proteins: the cell's machines (enzymes, transporters, ribosomes, regulators).",
   Metabolome: "All the small molecules: sugar, ATP (energy), amino acids, lipids, toxic ROS.",
-  Phenome: "Whole-cell traits that emerge from everything above: growth rate, energy, stress, motility.",
+  Phenome: "Traits of the cell as a whole that emerge from everything above: growth rate, energy, stress, motility.",
   Ecology: "How the strain does in the dish, competing against its unmodified relatives.",
 };
 const STEPS = [
@@ -147,7 +147,7 @@ export class GeneLab {
             <nav class="gl-tabs">
               <button data-view="omics" class="active" data-tip="How every gene, protein, metabolite and reaction changed">Omics</button>
               <button data-view="time" data-tip="How wild-type and edited cells respond over time to the event you chose">Time course</button>
-              <button data-view="eco" data-tip="Whole-cell traits, and releasing the strain into the dish">Phenotype &amp; ecology</button>
+              <button data-view="eco" data-tip="Traits of the cell as a whole, and releasing the strain into the dish">Phenotype &amp; ecology</button>
             </nav>
             <div id="gl-view"></div>
           </section>
@@ -561,11 +561,11 @@ export class GeneLab {
     const mult = r.ecology.multipliers;
     const names = {
       photosynthesis: "Photosynthesis", digestion: "Digestion", motility: "Swimming", storage: "Energy storage",
-      growth: "Growth & reproduction speed", stress: "ROS in bright light (×, damage if > 1)",
+      upkeep: "Upkeep cost (×, from growth not explained by income)", stress: "ROS in bright light (×, damage if > 1)",
     };
     const archetypes = this.app.info?.presets?.archetypes ?? [];
     host.innerHTML = `
-      <h3>Phenome <small>whole-cell traits</small></h3>
+      <h3>Phenome <small>traits of the cell as a whole</small></h3>
       <table class="pheno"><tr><th></th><th>WT</th><th>edited</th><th>after perturbation (WT → edited)</th></tr>
         ${rows.map(([label, k]) => `<tr><td>${label}</td><td>${fmt(W[k])}</td><td>${fmt(M[k])}</td><td>${fmt(WA[k])} → ${fmt(MA[k])}</td></tr>`).join("")}
         <tr><td>Viable</td><td>${W.viable ? "yes" : "no"}</td><td>${M.viable ? "yes" : "no"}</td><td>${WA.viable ? "yes" : "no"} → ${MA.viable ? "yes" : "no"}</td></tr>
@@ -573,8 +573,9 @@ export class GeneLab {
       <h3>From molecules to ecology <small>multipliers applied to the organism in the dish</small></h3>
       <div class="eco">${Object.entries(mult).map(([k, v]) => {
         const fc = Math.log2(Math.max(v, 1e-3));
-        const bad = k === "stress" ? v > 1.05 : v < 0.95;
-        const good = k !== "stress" && v > 1.05;
+        const costly = k === "stress" || k === "upkeep"; // for these, more is worse
+        const bad = costly ? v > 1.05 : v < 0.95;
+        const good = costly ? v < 0.95 : v > 1.05;
         return `<div class="fcrow"><span class="k wide">${names[k]}</span><span class="track"><i style="${fc >= 0 ? "left:50%" : "right:50%"};width:${Math.min(Math.abs(fc), 4) / 4 * 50}%;background:${bad ? "#ff6f6f" : good ? "#5fd16b" : "#7f9ba3"}"></i></span><span class="v">×${fmt(v, 3)}</span></div>`;
       }).join("")}</div>
       <div class="release">
@@ -708,7 +709,8 @@ export class GeneLab {
         <div class="dna-head"><h3>${key} <small>${esc(g.product)} — ${esc(g.analog)}</small></h3><button class="close" id="dna-close" aria-label="Close">${icon("close")}</button></div>
         <p class="muted small">Click a base to mutate it (A→C→G→T). <b>Shift-click</b> deletes a base (frameshift), <b>Alt-click</b> inserts a copy.
           Outlined codons are the <b>active site</b>; shaded ones are the buried <b>core</b>. ■ = stop codon.
-          This is an abridged coding sequence of ${wt.length / 3 - 1} codons, read with the standard genetic code.</p>
+          This is a placeholder coding sequence of ${wt.length / 3 - 1} codons: it is randomly generated, not the real
+          gene, but it is read with the standard genetic code, so mutations behave as they would in a real gene.</p>
         <div class="dna-grid">${html}</div>
         <div class="dna-protein"><b>Protein</b> <code>${[...protein].map((a, i) => `<span class="${a !== wtProtein[i] ? "aachg" : ""}">${a}</span>`).join("")}</code></div>
         <div class="dna-report">${muts.length ? `<ul>${muts.map((m) => `<li><span class="tag">${esc(m.type)}</span> <code>${esc(m.dna)}</code> <code>${esc(m.protein)}</code> — ${esc(m.effect)}</li>`).join("")}</ul>` : '<p class="muted">Wild-type sequence.</p>'}</div>

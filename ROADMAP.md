@@ -4,7 +4,7 @@ The roadmap is a living document. Propose changes in Discussions. ✅ = done, �
 
 ## v0.1: first light ✅
 - ✅ Matter-conserving ecosystem: light, nutrients, algae, detritus, decomposition
-- ✅ Seven cell types and body-plan development; multicellularity evolves from LUCA
+- ✅ Seven cell types and body-plan development; multicellularity evolves from a single-celled ancestor
 - ✅ RNN brains, 27 senses, 5 behaviours; asexual and sexual reproduction; speciation and phylogeny
 - ✅ Kleiber, Q10, Michaelis–Menten, Lambert–Beer, Gompertz–Makeham, low-Reynolds-number locomotion
 - ✅ CA Lab: Lenia (*Orbium*) and Game of Life

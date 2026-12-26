@@ -1,6 +1,6 @@
 """Heredity: genomes, mutation, recombination and genetic distance.
 
-A genome has three chromosomes:
+A genome has four parts:
 
 * **traits**: physiological and life-history genes, stored normalised to [0, 1]
   and decoded through ``TRAITS`` (some on a log scale);
@@ -9,13 +9,18 @@ A genome has three chromosomes:
   differentiate into ``type[k]``". The daughter cell stays attached. This is clonal
   multicellularity by persistent adhesion of daughter cells, the route snowflake yeast
   takes in the lab (Ratcliff et al. 2012, 2015);
-* **brain**: synaptic weights of the recurrent neural network (see ``brain.py``).
+* **brain**: synaptic weights of the recurrent neural network (see ``brain.py``);
+* **barcode**: a neutral 64-nucleotide DNA barcode. It has no effect on the organism, is
+  inherited from one parent only (like the mitochondrial COI barcode used in DNA barcoding,
+  Hebert et al. 2003) and mutates at a fixed rate (Jukes-Cantor substitutions), so it works
+  as a molecular clock and a record of ancestry.
 
 Mutation rate and mutation size are themselves genes, so evolvability can evolve.
 """
 
 from __future__ import annotations
 
+import zlib
 from dataclasses import dataclass, fields
 
 import numpy as np
@@ -24,6 +29,9 @@ from .brain import N_HID, N_IN, N_OUT, SEGMENTS, W_SIZE
 from .celltypes import N_TYPES
 
 MAX_CELLS = 12
+BARCODE_SITES = 64  # nucleotides, two bits each, packed into two uint64 words
+NUCLEOTIDES = "ACGT"
+_U64 = 0xFFFFFFFFFFFFFFFF
 
 # Axial hex directions in counter-clockwise order; direction k points at 60*k degrees.
 HEX_DIRS = np.array([(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)], dtype=np.int16)
@@ -40,7 +48,9 @@ class Trait:
 
 TRAITS: list[Trait] = [
     Trait("size", 0.7, 1.5, "linear", "Cell radius; bigger cells cost more but store more"),
-    Trait("hue", 0.0, 1.0, "linear", "Pigment hue, a heritable neutral marker of ancestry"),
+    Trait("hue", 0.0, 1.0, "linear",
+          "Pigment hue: a heritable colour that shows ancestry. It counts in kin recognition and mate choice, "
+          "so it is not neutral (the DNA barcode is)"),
     Trait("diet", 0.0, 1.0, "linear", "Digestive specialisation: 0 herbivore, 1 carnivore"),
     Trait("repro_threshold", 0.45, 0.95, "linear", "Energy fraction needed before dividing"),
     Trait("offspring_investment", 0.15, 0.6, "linear", "Share of energy given to each offspring (r/K)"),
@@ -84,6 +94,7 @@ class Genomes:
     bp_parent: np.ndarray  # (n, MAX_CELLS) int8, -1 for the zygote
     bp_dir: np.ndarray  # (n, MAX_CELLS) int8 in 0..5
     bp_len: np.ndarray  # (n,) int8 in 1..MAX_CELLS
+    barcode: np.ndarray  # (n, 2) uint64: neutral DNA barcode, see the module docstring
 
     def __len__(self) -> int:
         return int(self.traits.shape[0])
@@ -99,6 +110,7 @@ class Genomes:
             bp_parent=parent,
             bp_dir=np.zeros((n, MAX_CELLS), np.int8),
             bp_len=np.ones(n, np.int8),
+            barcode=np.zeros((n, 2), np.uint64),
         )
 
     def copy(self) -> Genomes:
@@ -169,10 +181,16 @@ def _reflect01(x: np.ndarray) -> np.ndarray:
     return 1.0 - np.abs(1.0 - np.mod(x, 2.0))
 
 
-def mutate(rng: np.random.Generator, g: Genomes, scale: float = 1.0) -> Genomes:
-    """Return mutated copies of ``g``. Every lineage's own mutation genes set its rates."""
+def mutate(rng: np.random.Generator, g: Genomes, scale: float = 1.0, barcode_rate: float = 0.0) -> Genomes:
+    """Return mutated copies of ``g``. Every lineage's own mutation genes set its rates.
+
+    The neutral barcode mutates at the fixed ``barcode_rate`` (substitutions per site per
+    generation), independent of the evolvable mutation rate, so that it ticks like a clock.
+    """
     g = g.copy()
     n = len(g)
+    if n and barcode_rate > 0:
+        _mutate_barcode(rng, g.barcode, barcode_rate)
     if n == 0 or scale <= 0:
         return g
     tr = decode_traits(g.traits)
@@ -219,12 +237,51 @@ def _mutate_body_plan(rng: np.random.Generator, g: Genomes, i: int) -> None:
         g.bp_len[i] = length - 1
 
 
+def _mutate_barcode(rng: np.random.Generator, bc: np.ndarray, rate: float) -> None:
+    """Jukes-Cantor substitutions in place: each hit site changes to one of the other three bases."""
+    hits = rng.poisson(rate * BARCODE_SITES, bc.shape[0])
+    for i in np.nonzero(hits)[0]:
+        for site in rng.integers(0, BARCODE_SITES, int(hits[i])):
+            word, slot = divmod(int(site), 32)
+            shift = 2 * slot
+            value = int(bc[i, word])
+            old = (value >> shift) & 3
+            new = (old + int(rng.integers(1, 4))) % 4
+            bc[i, word] = np.uint64(((value & ~(3 << shift)) & _U64) | (new << shift))
+
+
+def random_barcode(rng: np.random.Generator) -> np.ndarray:
+    """A random barcode (2 uint64 words), e.g. for a lineage that arises de novo."""
+    return rng.integers(0, _U64, 2, dtype=np.uint64, endpoint=True)
+
+
+def founder_barcode(key: str) -> np.ndarray:
+    """A fixed barcode for a named founder, so that runs stay reproducible."""
+    return random_barcode(np.random.default_rng(zlib.crc32(key.encode("utf-8"))))
+
+
+def barcode_dna(row: np.ndarray) -> str:
+    """The barcode as a 64-letter DNA string (A, C, G, T)."""
+    out = []
+    for word in (int(row[0]), int(row[1])):
+        out.extend(NUCLEOTIDES[(word >> (2 * k)) & 3] for k in range(32))
+    return "".join(out)
+
+
+def barcode_differences(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Number of differing sites between paired barcodes, shape (n, 2) each."""
+    x = np.bitwise_xor(np.atleast_2d(a).astype(np.uint64), np.atleast_2d(b).astype(np.uint64))
+    site = (x | (x >> np.uint64(1))) & np.uint64(0x5555555555555555)  # one bit per differing site
+    return np.unpackbits(site.view(np.uint8), axis=-1).sum(axis=-1).astype(np.int64)
+
+
 def recombine(rng: np.random.Generator, a: Genomes, b: Genomes) -> Genomes:
     """Sexual recombination of paired rows of ``a`` and ``b``.
 
     Traits: uniform crossover. Brain: whole hidden neurons (inputs, bias, outputs)
     are inherited as functional units. Body plan: inherited intact from one parent,
-    because developmental programs only work as a set.
+    because developmental programs only work as a set. Barcode: from ``a`` only
+    (uniparental, like mitochondrial DNA).
     """
     n = len(a)
     child = a.copy()

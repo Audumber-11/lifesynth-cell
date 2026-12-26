@@ -112,7 +112,7 @@
    "key": "luca",
    "name": "Protomonas primordialis",
    "role": "ancestor",
-   "description": "A single undifferentiated protocyte, the last universal common ancestor of this world.",
+   "description": "The ancestral protist: a single undifferentiated protocyte that photosynthesises, swims and engulfs food a little of each. Every other lifestyle can evolve from it.",
    "traits": {
     "size": 1.0,
     "hue": 0.1,

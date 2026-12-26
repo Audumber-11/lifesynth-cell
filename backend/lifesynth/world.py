@@ -4,14 +4,15 @@ Each tick runs, in order:
 
 1. **sense**: chemoreception, eyespots, kin recognition, internal state
 2. **think**: every recurrent neural network updates in one batch
-3. **act**: flagellar thrust and torque in a viscous, low-Reynolds-number fluid,
+3. **act**: overdamped flagellar swimming in a viscous, low-Reynolds-number fluid,
    plus Brownian jitter
 4. **collide**: cells of different organisms push apart, and contacts are recorded
-5. **metabolise**: photosynthesis (light + Michaelis-Menten nutrient uptake), feeding,
-   predation, Kleiber-scaled respiration with Q10 temperature dependence
+5. **metabolise**: photosynthesis (saturating light response + Michaelis-Menten nutrient
+   uptake), feeding, predation (whole-prey engulfment or biting) into food vacuoles,
+   digestion, and respiration that scales with cell number, with Q10 temperature dependence
 6. **live and die**: homeostasis (health), Gompertz-Makeham ageing, starvation
 7. **develop and reproduce**: cell division along the body-plan genes; asexual
-   fission or sexual recombination; mutation; speciation
+   budding or sexual recombination; mutation; speciation
 8. **ecology**: algae logistic growth and seeding, decomposition, diffusion
 
 Matter is conserved. Dissolved nutrients, algae, detritus and living biomass
@@ -31,7 +32,7 @@ from scipy.spatial import cKDTree
 
 from . import brain as B
 from .celltypes import DEFENSE, FEED, LIPOCYTE, MOTOR, N_TYPES, PHOTO, SENSE, SPINOCYTE, STORAGE, UPKEEP
-from .config import WorldConfig
+from .config import LEGACY_V0_1, WorldConfig
 from .environment import Environment
 from .genome import (
     MAX_CELLS,
@@ -55,7 +56,7 @@ SENSE_BASE = 9.0  # chemosensory range without eyespots
 SENSE_PER_EYE = 16.0
 SENSE_MAX = 90.0
 ALGAE, MEAT = 0, 1
-SNAPSHOT_VERSION = 1
+SNAPSHOT_VERSION = 2  # 2: barcode, second parent, food vacuoles; Gene Lab "growth" became "upkeep"
 SNAPSHOT_FORMATS = ("lifesynth-snapshot", "cybercell-snapshot")  # the second: files saved before the rename
 
 ORG_FIELDS: dict[str, tuple[tuple[int, ...], Any]] = {
@@ -98,8 +99,11 @@ ORG_FIELDS: dict[str, tuple[tuple[int, ...], Any]] = {
     # computed by the virtual cell, in the order of vcell.ECO_KEYS.
     "strain": ((), np.int32),
     "vmult": ((6,), np.float32),
+    "parent2": ((), np.int64),  # the second parent of a sexually produced organism (-1: none)
+    "gut": ((), np.float64),  # food in vacuoles: assimilable biomass that is not digested yet
+    "barcode": ((2,), np.uint64),  # neutral DNA barcode (see genome.py)
 }
-VM_PHOTO, VM_DIGEST, VM_MOTOR, VM_STORE, VM_GROWTH, VM_STRESS = range(6)
+VM_PHOTO, VM_DIGEST, VM_MOTOR, VM_STORE, VM_UPKEEP, VM_STRESS = range(6)
 FOOD_FIELDS: dict[str, tuple[tuple[int, ...], Any]] = {
     "pos": ((2,), np.float64),
     "energy": ((), np.float64),
@@ -163,8 +167,8 @@ class Table:
 
 class Population(Table):
     FIELDS = ORG_FIELDS
-    DEFAULTS = {"vmult": 1.0}
-    OPTIONAL = frozenset({"strain", "vmult"})
+    DEFAULTS = {"vmult": 1.0, "parent2": -1}
+    OPTIONAL = frozenset({"strain", "vmult", "parent2", "gut", "barcode"})
 
     def genomes(self, idx=slice(None)) -> Genomes:
         return Genomes(
@@ -174,6 +178,7 @@ class Population(Table):
             bp_parent=self.bp_parent[idx].copy(),
             bp_dir=self.bp_dir[idx].copy(),
             bp_len=self.bp_len[idx].copy(),
+            barcode=self.barcode[idx].copy(),
         )
 
     def index_of(self, org_id: int) -> int | None:
@@ -187,6 +192,19 @@ class Food(Table):
 
 def food_radius(energy: np.ndarray) -> np.ndarray:
     return 0.3 + 0.32 * np.sqrt(np.maximum(energy, 0.0))
+
+
+def light_response(light: np.ndarray, saturation: float, inhibition: float) -> np.ndarray:
+    """Photosynthesis-irradiance (P-I) curve, scaled so that noon sunlight (I = 1) gives 1.
+
+    Photosynthesis rises linearly in dim light, levels off above ``saturation`` (Jassby & Platt
+    1976) and falls again in very bright light (photoinhibition, Platt, Gallegos & Harrison 1980):
+    ``P(I) ~ (1 - exp(-I / I_k)) * exp(-beta * I)``. ``saturation = 0`` gives the old linear response.
+    """
+    if saturation <= 0:
+        return light
+    f = (1.0 - np.exp(-light / saturation)) * np.exp(-inhibition * light)
+    return f / ((1.0 - np.exp(-1.0 / saturation)) * np.exp(-inhibition))
 
 
 def _scatter(n: int, idx: np.ndarray, values: np.ndarray) -> np.ndarray:
@@ -216,7 +234,7 @@ def local_geometry(hexes: np.ndarray, types: np.ndarray, size: float) -> tuple[n
 
 
 class World:
-    def __init__(self, config: WorldConfig | None = None, seed_life: bool = True) -> None:
+    def __init__(self, config: WorldConfig | None = None, seed_life: bool = True, genealogy: bool = False) -> None:
         self.cfg = cfg = config or WorldConfig()
         self.rng = np.random.default_rng(cfg.seed)
         self.tick = 0
@@ -229,11 +247,18 @@ class World:
         self.history: deque[dict] = deque(maxlen=4000)
         self.events: deque[dict] = deque(maxlen=400)
         self.event_seq = 0
-        self.counters = dict.fromkeys(("births", "deaths", "kills", "matings", "starved", "aged", "killed"), 0)
+        # Events since the last history sample. births_blocked counts reproduction attempts refused
+        # because the population is at max_organisms (an organism that keeps trying is counted on
+        # every tick), so analyses can tell when the cap, a computational guard, is what limits growth.
+        self.counters = dict.fromkeys(
+            ("births", "deaths", "kills", "matings", "starved", "aged", "killed", "births_blocked"), 0)
         self.totals = dict(self.counters)
         self.records = {"max_cells": 1, "max_generation": 0, "max_species": 0, "first_kill": None}
         self.strains: dict[int, dict] = {}  # Gene Lab strains released into the dish
         self.next_strain_id = 1
+        self.genealogy: dict | None = None  # every birth and death, if recording (see start_genealogy)
+        if genealogy:
+            self.start_genealogy()
         self.env.add_uniform(self.expected_biomass)
         self.env.update_light(0)
         if seed_life:
@@ -251,7 +276,21 @@ class World:
         O = self.orgs
         size = decode_traits(O.traits)["size"] if len(O) else np.zeros(0)
         structure = float((O.n_cells * size**2).sum() * self.cfg.cell_biomass)
-        return float(self.env.nutrients.sum() + self.food.energy.sum() + O.energy.sum() + structure)
+        return float(self.env.nutrients.sum() + self.food.energy.sum() + O.energy.sum() + O.gut.sum() + structure)
+
+    def start_genealogy(self) -> None:
+        """Record every organism born from now on, with both parents and its barcode.
+
+        Organisms alive when recording starts are recorded as roots. The record lives in memory
+        (about 50 bytes per birth) and is not saved in snapshots; ``phylo.write_genealogy_csv``
+        writes it out.
+        """
+        O = self.orgs
+        self.genealogy = {"births": [], "deaths": []}
+        if len(O):
+            none = np.full(len(O), -1, np.int64)
+            self.genealogy["births"].append((O.id.copy(), none, none.copy(), self.tick,
+                                             O.species.astype(np.int64), O.barcode.copy()))
 
     def log_event(self, kind: str, text: str, **data: Any) -> None:
         self.event_seq += 1
@@ -269,6 +308,7 @@ class World:
         angle: np.ndarray | None = None,
         strain: np.ndarray | int | None = None,
         vmult: np.ndarray | None = None,
+        parents2: np.ndarray | None = None,
     ) -> np.ndarray:
         """Add organisms. The caller is responsible for the biomass they are made of."""
         n = len(genomes)
@@ -292,6 +332,12 @@ class World:
             n_cells[i] = k
         ids = np.arange(self.next_org_id, self.next_org_id + n, dtype=np.int64)
         self.next_org_id += n
+        if self.genealogy is not None:
+            def col(a):
+                return np.broadcast_to(np.asarray(-1 if a is None else a, np.int64), (n,)).copy()
+
+            self.genealogy["births"].append((ids.copy(), col(parents), col(parents2), self.tick, col(species),
+                                             genomes.barcode.copy()))
         self.orgs.append(
             id=ids,
             pos=pos,
@@ -320,6 +366,8 @@ class World:
             bp_len=genomes.bp_len,
             strain=None if strain is None else np.broadcast_to(np.asarray(strain, np.int32), (n,)),
             vmult=None if vmult is None else np.broadcast_to(np.asarray(vmult, np.float32), (n, 6)),
+            parent2=parents2,
+            barcode=genomes.barcode,
         )
         return ids
 
@@ -401,14 +449,14 @@ class World:
             contacts = self._collide(ctx, oi, cpos, cr)
             self._photosynthesis(ctx, oi, ci, cpos)
             self._feed(ctx, oi, ci, cpos, cr)
-            self._predation(ctx, out, oi, ci, contacts)
+            engulfed = self._predation(ctx, out, oi, ci, contacts)
             org_gi = env.nearest_inside(env.index(O.pos))
             self._metabolism(ctx, out, org_gi)
             dead = self._mortality(ctx)
             mating = self._mating(ctx, out, oi, contacts, dead)
             self._develop(ctx, dead)
             self._reproduce(ctx, dead, mating)
-            self._remove_dead(dead, ctx)
+            self._remove_dead(dead, ctx, engulfed)
         else:
             self._photosynthesis(None, None, None, None)
 
@@ -530,13 +578,20 @@ class World:
         # swim faster per flagellum. That is one proposed advantage of multicellularity.
         gamma = cfg.drag * ctx.size * np.sqrt(ctx.n)
         force = (thrust * ctx.motor * cfg.thrust_force)[:, None] * heading
-        m = ctx.mass
-        O.vel = (O.vel + force / m[:, None]) / (1.0 + gamma / m)[:, None]
-        mean_r2 = (O.cell_local**2).sum(axis=-1).sum(axis=1) / ctx.n
-        inertia = m * (mean_r2 + 0.5 * ctx.area)
         gamma_r = cfg.angular_drag * ctx.size * np.sqrt(ctx.n) * (1.0 + 0.3 * ctx.body_r**2)
         torque = turn * ctx.motor * cfg.turn_torque
-        O.angvel = (O.angvel + torque / inertia) / (1.0 + gamma_r / inertia)
+        if cfg.low_reynolds:
+            # Overdamped motion: at a cell's scale viscosity dwarfs inertia, so velocity follows
+            # force at once and a cell stops as soon as it stops swimming (Purcell 1977).
+            O.vel = force / gamma[:, None]
+            O.angvel = torque / gamma_r
+        else:
+            # The v0.1 model: momentum decays over a few ticks (same terminal speed, F / drag).
+            m = ctx.mass
+            O.vel = (O.vel + force / m[:, None]) / (1.0 + gamma / m)[:, None]
+            mean_r2 = (O.cell_local**2).sum(axis=-1).sum(axis=1) / ctx.n
+            inertia = m * (mean_r2 + 0.5 * ctx.area)
+            O.angvel = (O.angvel + torque / inertia) / (1.0 + gamma_r / inertia)
         # Brownian motion (Stokes-Einstein: D ~ kT / drag), scaled by absolute temperature.
         kT = (cfg.temperature + 273.15) / 293.15
         O.pos = O.pos + O.vel + rng.normal(0, 1, O.pos.shape) * (0.03 * np.sqrt(kT / gamma))[:, None]
@@ -613,17 +668,18 @@ class World:
             absorb += np.bincount(a_idx, weights=0.5 * F.energy[a_ix] / cfg.algae_max_energy, minlength=G2)
         light = env.light.ravel() * np.exp(-cfg.light_attenuation * absorb / (env.cs * env.cs))
         env.shading = absorb
+        response = light_response(light, cfg.light_saturation, cfg.photoinhibition)
         parts_idx, parts_dem = [], []
         if p_idx is not None:
             mm = nut[p_idx] / (K + nut[p_idx])
-            p_dem = cfg.photosynthesis_rate * ph * light[p_idx] * mm * ctx.vm[p_org, VM_PHOTO]
+            p_dem = cfg.photosynthesis_rate * ph * response[p_idx] * mm * ctx.vm[p_org, VM_PHOTO]
             parts_idx.append(p_idx)
             parts_dem.append(p_dem)
         if a_idx is not None:
             E = F.energy[a_ix]
             mm = nut[a_idx] / (K + nut[a_idx])
             logistic = np.clip(1.0 - E / cfg.algae_max_energy, 0.0, 1.0)
-            a_dem = cfg.algae_growth * light[a_idx] * mm * E * logistic
+            a_dem = cfg.algae_growth * response[a_idx] * mm * E * logistic
             parts_idx.append(a_idx)
             parts_dem.append(a_dem)
         idx = np.concatenate(parts_idx)
@@ -641,13 +697,27 @@ class World:
         if a_idx is not None:
             F.energy[a_ix] += a_dem * scale[a_idx]
 
+    def _hungry(self, ctx) -> np.ndarray:
+        """Organisms with room left in their food vacuoles (everyone, if digestion is instant)."""
+        cap = self.cfg.gut_capacity
+        if cap <= 0:
+            return np.ones(len(self.orgs), bool)
+        return self.orgs.gut < cap * ctx.mass
+
+    def _ingest(self, gain: np.ndarray) -> None:
+        """Assimilable food goes into the vacuoles (or straight into the reserve if there are none)."""
+        if self.cfg.gut_capacity > 0:
+            self.orgs.gut += gain
+        else:
+            self.orgs.energy += gain
+
     def _feed(self, ctx, oi, ci, cpos, cr) -> None:
         """Phagocytosis of algae and detritus, limited by digestive specialisation (diet)."""
         F, O, cfg, env = self.food, self.orgs, self.cfg, self.env
         if len(F) == 0:
             return
         fcap = ctx.feed[oi, ci]
-        m = fcap > 0
+        m = (fcap > 0) & self._hungry(ctx)[oi]
         if not m.any():
             return
         mpos, morg, mfeed, mr = cpos[m], oi[m], fcap[m], cr[m]
@@ -679,37 +749,92 @@ class World:
         F.energy -= np.bincount(fj, weights=got, minlength=len(F))
         gain = got * e
         eater = morg[rows]
-        O.energy += _scatter(len(O), eater, gain)
+        self._ingest(_scatter(len(O), eater, gain))
         is_plant = F.kind[fj] == ALGAE
         O.eaten_plant += _scatter(len(O), eater[is_plant], gain[is_plant]).astype(np.float32)
         O.eaten_meat += _scatter(len(O), eater[~is_plant], gain[~is_plant]).astype(np.float32)
         env.add(env.nutrients, env.nearest_inside(env.index(F.pos[fj])), got - gain)
 
-    def _predation(self, ctx, out, oi, ci, contacts) -> None:
-        """Phagocytes of an organism whose ``attack`` output is positive bite the cells they touch."""
-        a, b = contacts
-        if len(a) == 0:
-            return
+    def _predation(self, ctx, out, oi, ci, contacts) -> np.ndarray:
+        """Phagocytes of an organism whose ``attack`` output is positive attack the cells they touch.
+
+        Phagocytosis is done by a single cell, so prey no heavier than ``engulf_ratio`` times one
+        of the predator's cells, and without spines, can be swallowed whole. A colony is therefore
+        a refuge from small engulfers (Boraas et al. 1998). Larger prey are nibbled instead: each bite
+        drains their reserve and wounds them. Everything eaten fills the food vacuoles, and a
+        predator with full vacuoles cannot attack until it has digested. That handling time gives
+        a saturating (Holling type II) functional response.
+
+        Returns a mask of the organisms swallowed this tick.
+        """
         O, cfg, env = self.orgs, self.cfg, self.env
         N = len(O)
+        engulfed = np.zeros(N, bool)
+        a, b = contacts
+        if len(a) == 0:
+            return engulfed
         attack = out[:, B.OUT["attack"]].astype(np.float64)
-        biters, victims, strengths, spiked = [], [], [], []
+        hungry = self._hungry(ctx)
+        biters, victims, feeds, spiked = [], [], [], []
         for p, q in ((a, b), (b, a)):
             op, oq = oi[p], oi[q]
             f = ctx.feed[op, ci[p]]
-            m = (f > 0) & (attack[op] > 0)
+            m = (f > 0) & (attack[op] > 0) & hungry[op]
             if not m.any():
                 continue
             biters.append(op[m])
             victims.append(oq[m])
-            strengths.append(cfg.attack_rate * f[m] * attack[op[m]] * ctx.area[op[m]])
+            feeds.append(f[m])
             spiked.append(O.cell_type[oq[m], ci[q[m]]] == SPINOCYTE)
         if not biters:
-            return
+            return engulfed
         biter = np.concatenate(biters)
         victim = np.concatenate(victims)
-        strength = np.concatenate(strengths)
         spike = np.concatenate(spiked)
+        feed = np.concatenate(feeds)
+        effort = feed * attack[biter] * ctx.area[biter]  # mouth capacity x drive x size
+        eff = cfg.meat_efficiency * ctx.tr["diet"] ** 1.2  # assimilation efficiency of each organism
+
+        # 1. Gape-limited engulfment: one whole prey per predator per tick, captured with
+        #    probability `effort`. The gape is set by one feeding cell (``area`` is a cell's mass).
+        #    Spiny prey cannot be swallowed.
+        if cfg.engulf_ratio > 0:
+            fits = (~spike) & (ctx.defense[victim] == 0) & (ctx.mass[victim] <= cfg.engulf_ratio * ctx.area[biter])
+            cand = np.nonzero(fits)[0]
+            if len(cand):
+                cand = cand[self.rng.random(len(cand)) < np.clip(effort[cand], 0.0, 1.0)]
+            busy: set[int] = set()
+            vs, ps = [], []
+            for k in cand:
+                v, p = int(victim[k]), int(biter[k])
+                if v in busy or p in busy:
+                    continue
+                busy.update((v, p))
+                vs.append(v)
+                ps.append(p)
+            if vs:
+                vs, ps = np.array(vs), np.array(ps)
+                prey = (np.maximum(O.energy[vs], 0.0) + O.gut[vs]
+                        + cfg.cell_biomass * ctx.area[vs] * O.n_cells[vs].astype(np.float64))
+                gain = prey * eff[ps]
+                self._ingest(_scatter(N, ps, gain))
+                O.eaten_meat += _scatter(N, ps, gain).astype(np.float32)
+                env.add(env.nutrients, env.nearest_inside(env.index(O.pos[vs])), prey - gain)
+                O.energy[vs] = 0.0
+                O.gut[vs] = 0.0
+                O.health[vs] = -1.0
+                O.pain[vs] = 1.0
+                O.attacker[vs] = O.id[ps]
+                engulfed[vs] = True
+                ate = np.zeros(N, bool)
+                ate[ps] = True
+                keep = ~(engulfed[victim] | engulfed[biter] | ate[biter])
+                biter, victim, spike, feed = biter[keep], victim[keep], spike[keep], feed[keep]
+                if len(biter) == 0:
+                    return engulfed
+
+        # 2. Nibbling prey that is too big to swallow (or that escaped capture).
+        strength = cfg.attack_rate * feed * attack[biter] * ctx.area[biter]  # (the v0.1 expression)
         # Spines: the bite fails and the attacker is wounded.
         if spike.any():
             O.health -= _scatter(N, biter[spike], cfg.spine_damage * strength[spike]) / ctx.mass
@@ -717,7 +842,7 @@ class World:
             strength = np.where(spike, 0.0, strength)
         strength = strength / (1.0 + 0.5 * ctx.defense[victim])
         if cfg.size_refuge:
-            # Gape limitation: prey much larger than the predator cannot be engulfed or bitten.
+            # Size refuge: prey much larger than the predator cannot be bitten.
             ratio = ctx.mass[biter] / ctx.mass[victim]
             strength = strength * np.clip(2.0 * ratio - 0.5, 0.0, 1.0)
         demand = _scatter(N, victim, strength)
@@ -726,23 +851,38 @@ class World:
         scale[nz] = np.minimum(1.0, np.maximum(O.energy[nz], 0.0) / demand[nz])
         taken = strength * scale[victim]
         O.energy -= _scatter(N, victim, taken)
-        eff = cfg.meat_efficiency * ctx.tr["diet"][biter] ** 1.2
-        gain = taken * eff
-        O.energy += _scatter(N, biter, gain)
+        gain = taken * eff[biter]
+        self._ingest(_scatter(N, biter, gain))
         O.eaten_meat += _scatter(N, biter, gain).astype(np.float32)
         env.add(env.nutrients, env.nearest_inside(env.index(O.pos[victim])), taken - gain)
         wounded = demand > 0
         O.health[wounded] -= cfg.bite_damage * demand[wounded] / ctx.mass[wounded]
         O.pain[wounded] = 1.0
-        O.attacker[victim] = O.id[biter]
+        # Only a bite that landed makes the biter responsible if the victim dies of its wounds
+        # (the mark fades with the pain, see _metabolism).
+        hit = strength > 0
+        O.attacker[victim[hit]] = O.id[biter[hit]]
+        return engulfed
 
     def _metabolism(self, ctx, out, org_gi) -> None:
-        """Respiration returns matter to the medium: cost = k * M^0.75 * Q10 + activity."""
+        """Digestion, then respiration, which returns matter to the medium.
+
+        Basal cost = k * upkeep^b * Q10 * soma, where upkeep sums the cells' maintenance. With the
+        default b = 1 every cell pays its own way, as metabolic rate scales about linearly with
+        mass in protists (DeLong et al. 2010); b = 0.75 is Kleiber's law for animals.
+        """
         O, cfg, env = self.orgs, self.cfg, self.env
         q10 = cfg.q10 ** ((cfg.temperature - 20.0) / 10.0)
+        # Food vacuoles empty at a rate set by body mass and temperature, but only into free
+        # reserve space: a well-fed organism keeps its food, and stays full, longer.
+        room = np.maximum(ctx.storage - O.energy, 0.0)
+        digest = np.minimum(O.gut, np.minimum(cfg.digestion_rate * ctx.mass * q10, room))
+        O.gut -= digest
+        O.energy += digest
         lifespan_gene = O.traits[:, T["lifespan"]].astype(np.float64)
         soma = 1.0 + 0.25 * lifespan_gene  # disposable-soma trade-off: long life costs maintenance
-        basal = cfg.basal_metabolism * ctx.upkeep**cfg.kleiber_exponent * q10 * soma
+        basal = (cfg.basal_metabolism * ctx.upkeep**cfg.kleiber_exponent * q10 * soma
+                 * ctx.vm[:, VM_UPKEEP])  # Gene Lab strains can carry an expression burden
         activity = cfg.movement_cost * ctx.motor * (np.abs(ctx.thrust) + 0.4 * np.abs(ctx.turn))
         pher = np.clip(out[:, B.OUT["pheromone"]].astype(np.float64), 0.0, 1.0)
         signal = pher * 0.02 * ctx.n
@@ -765,6 +905,7 @@ class World:
         if signal.any():
             env.add(env.pheromone, org_gi, signal)
         O.pain *= np.float32(0.85)
+        O.attacker[O.pain < 0.05] = -1  # about 20 ticks after the last bite, a death is no longer a kill
         O.age += 1
         O.dev_timer -= 1
         O.repro_timer -= 1
@@ -782,16 +923,19 @@ class World:
         self.counters["aged"] += int((aged & (O.health > 0)).sum())
         return dead
 
-    def _remove_dead(self, dead: np.ndarray, ctx) -> None:
+    def _remove_dead(self, dead: np.ndarray, ctx, engulfed: np.ndarray | None = None) -> None:
         O = self.orgs
         n_old = len(dead)
         if not dead.any():
             return
         idx = np.nonzero(dead)[0]
         oi, ci, cpos, _ = self.cell_positions()
-        sel = np.isin(oi, idx)
+        # Swallowed prey leave no corpse: their matter is already in the predator or the water.
+        corpse = idx if engulfed is None else idx[~engulfed[idx]]
+        sel = np.isin(oi, corpse)
         cell_org = oi[sel]
-        per_cell = (O.energy[cell_org].clip(min=0) / O.n_cells[cell_org]) + self.cfg.cell_biomass * ctx.area[cell_org]
+        per_cell = ((O.energy[cell_org].clip(min=0) + O.gut[cell_org]) / O.n_cells[cell_org]
+                    + self.cfg.cell_biomass * ctx.area[cell_org])
         self.add_food(cpos[sel], per_cell, MEAT)
         # Credit kills to predators that are still alive.
         killed = idx[(O.attacker[idx] >= 0) & (O.health[idx] <= 0)]
@@ -803,6 +947,8 @@ class World:
         self.counters["kills"] += len(killed)
         self.counters["starved"] += int(((O.health[idx] <= 0) & (O.attacker[idx] < 0)).sum())
         self.counters["deaths"] += len(idx)
+        if self.genealogy is not None:
+            self.genealogy["deaths"].append((O.id[idx].copy(), self.tick))
         if len(killed) and self.records["first_kill"] is None:
             self.records["first_kill"] = self.tick
             self.log_event("predation", "First successful predation: an organism was hunted down and eaten.")
@@ -836,7 +982,7 @@ class World:
             O.cell_dir[i, : k + 1] = dirs
             O.n_cells[i] = k + 1
             O.energy[i] -= cell_cost[i]
-            O.dev_timer[i] = int(round(cfg.growth_interval / max(float(ctx.vm[i, VM_GROWTH]), 0.02)))
+            O.dev_timer[i] = cfg.growth_interval
             if k + 1 > self.records["max_cells"]:
                 self.records["max_cells"] = k + 1
                 sp = self.species.species.get(int(O.species[i]))
@@ -879,8 +1025,6 @@ class World:
     def _reproduce(self, ctx, dead, mating) -> None:
         O, cfg, rng = self.orgs, self.cfg, self.rng
         room = cfg.max_organisms - (len(O) - int(dead.sum()))
-        if room <= 0:
-            return
         in_pair = np.zeros(len(O), bool)
         for p, q in mating:
             in_pair[[p, q]] = True
@@ -893,13 +1037,17 @@ class World:
             & (O.age >= cfg.min_repro_age)
         )
         parents = np.nonzero(ready)[0]
+        self.counters["births_blocked"] += max(len(parents) + len(mating) - max(room, 0), 0)
+        if room <= 0:
+            return
         if len(parents) > room:
             parents = rng.choice(parents, room, replace=False)
         room -= len(parents)
         invest = ctx.tr["offspring_investment"]
         if len(parents):
-            # Fission: the parent pays for the zygote cell plus an endowment from its spare reserve.
-            kids = mutate(rng, O.genomes(parents), cfg.mutation_scale)
+            # Budding: the parent stays whole and pays for a one-cell propagule plus an endowment
+            # from its spare reserve.
+            kids = mutate(rng, O.genomes(parents), cfg.mutation_scale, cfg.barcode_mutation_rate)
             zygote, _ = self.body_cost(kids, developed=False)
             spare = np.maximum(O.energy[parents] - zygote, 0.0)
             self._birth(kids, parents, zygote + invest[parents] * spare, zygote, None)
@@ -907,7 +1055,8 @@ class World:
             mating = mating[:room]
             pa = np.array([p for p, _ in mating])
             pb = np.array([q for _, q in mating])
-            kids = mutate(rng, recombine(rng, O.genomes(pa), O.genomes(pb)), cfg.mutation_scale)
+            kids = mutate(rng, recombine(rng, O.genomes(pa), O.genomes(pb)), cfg.mutation_scale,
+                          cfg.barcode_mutation_rate)
             zygote, _ = self.body_cost(kids, developed=False)
             # Each mate pays half the zygote and half its usual endowment.
             pay_a = 0.5 * zygote + 0.5 * invest[pa] * np.maximum(O.energy[pa] - 0.5 * zygote, 0.0)
@@ -927,16 +1076,16 @@ class World:
         kids = kids.take(np.nonzero(ok)[0])
         pa, inv_a, invest, zygote = pa[ok], pay_a[ok], invest[ok], zygote[ok]
         O.energy[pa] -= inv_a
-        growth_a = np.maximum(O.vmult[pa, VM_GROWTH].astype(np.float64), 0.02)
-        O.repro_timer[pa] = np.round(cfg.repro_cooldown / growth_a).astype(np.int32)
+        O.repro_timer[pa] = cfg.repro_cooldown
         O.children[pa] += 1
+        second = None
         if partner is not None:
             pb, inv_b = partner[0][ok], partner[1][ok]
             O.energy[pb] -= inv_b
-            growth_b = np.maximum(O.vmult[pb, VM_GROWTH].astype(np.float64), 0.02)
-            O.repro_timer[pb] = np.round(cfg.repro_cooldown / growth_b).astype(np.int32)
+            O.repro_timer[pb] = cfg.repro_cooldown
             O.children[pb] += 1
             self.counters["matings"] += len(pb)
+            second = O.id[pb]
         size_parent = decode_traits(O.traits[pa])["size"]
         body_r = np.hypot(O.cell_local[pa, :, 0], O.cell_local[pa, :, 1]).max(axis=1) + size_parent
         ang = rng.uniform(-np.pi, np.pi, len(pa))
@@ -951,9 +1100,10 @@ class World:
         gen = O.generation[pa] + 1
         if partner is not None:
             gen = np.maximum(gen, O.generation[partner[0][ok]] + 1)
-        # Engineered genes are inherited from the (first) parent, so strains can be followed through time.
+        # Engineered genes (and the barcode) come from the first parent, so strains and lineages
+        # can be followed through time.
         self.spawn(kids, pos, invest - zygote, species, parents=O.id[pa], generation=gen, angle=ang,
-                   strain=O.strain[pa], vmult=O.vmult[pa])
+                   strain=O.strain[pa], vmult=O.vmult[pa], parents2=second)
         self.counters["births"] += len(kids)
         g = int(gen.max())
         if g > self.records["max_generation"]:
@@ -1149,7 +1299,11 @@ class World:
         meta = json.loads(bytes(arrays.pop("meta")).decode("utf-8"))
         if meta.get("format") not in SNAPSHOT_FORMATS or int(meta.get("version", 0)) > SNAPSHOT_VERSION:
             raise ValueError("not a compatible Lifesynth Cell snapshot")
-        cfg = WorldConfig.from_dict(meta["config"])
+        stored = meta["config"]
+        if int(meta.get("version", 1)) < 2:
+            # Saved by v0.1: parameters it did not have take the values that reproduce v0.1.
+            stored = {**LEGACY_V0_1, **stored}
+        cfg = WorldConfig.from_dict(stored)
         world = cls(cfg, seed_life=False)
         world.tick = int(meta["tick"])
         world.rng.bit_generator.state = meta["rng"]
@@ -1175,6 +1329,16 @@ class World:
         world.counters.update(meta.get("counters", {}))
         world.strains = {int(s["id"]): s for s in meta.get("strains", [])}
         world.next_strain_id = int(meta.get("next_strain_id", 1))
+        if int(meta.get("version", 1)) < 2:
+            # Version 1 stored a Gene Lab "growth" multiplier in slot 4; it is now an upkeep-cost
+            # multiplier, roughly its inverse (a strain that grew at half speed pays double upkeep).
+            def to_upkeep(g):
+                return np.clip(1.0 / np.maximum(np.asarray(g, np.float64), 0.2), 0.33, 5.0)
+
+            world.orgs.vmult[:, VM_UPKEEP] = to_upkeep(world.orgs.vmult[:, VM_UPKEEP]).astype(np.float32)
+            for s in world.strains.values():
+                if len(s.get("vmult", [])) > VM_UPKEEP:
+                    s["vmult"][VM_UPKEEP] = round(float(to_upkeep(s["vmult"][VM_UPKEEP])), 4)
         last = env_meta.get("last_light_tick")
         world.env._last_light_tick = None if last is None else int(last)
         world.env.compute_light(world.tick if last is None else int(last))

@@ -87,12 +87,12 @@ predator and one predator per prey each tick.
 - **Interaction**: direct (collision, predation, mating) and indirect (shared nutrients, shading,
   pheromones, food).
 - **Stochasticity**: mutation, initial positions, Brownian motion, the ageing hazard, capture
-  success, and which ready parents reproduce at the population cap. All draws come from one seeded
-  generator, so a seed and a configuration fix the whole history.
+  success, and which would-be births get the free places at the population cap. All draws come
+  from one seeded generator, so a seed and a configuration fix the whole history.
 - **Collectives**: a colony of attached cells is one individual; species are collectives defined
   by genetic distance.
 - **Observation**: statistics every `stats_interval` ticks (`history.csv`, including how many births the
-  population cap blocked), the species registry and
+  population cap blocked and how often the dish was re-seeded), the species registry and
   milestone events, the species tree as Newick or in the ALife standard, the living population with
   barcodes, an optional record of every birth (`lifesynth run --genealogy`), and snapshots.
 
@@ -123,7 +123,8 @@ barcode (§14). The Gene Lab virtual cell, and how it sets a strain's six multip
 - The same seed and configuration give the same history (`tests/test_world.py`).
 - `config.LEGACY_V0_1` lists the settings under which this version reproduces v0.1.0 exactly
   (`kleiber_exponent = 0.75`, `light_saturation = 0`, `low_reynolds = false`, `engulf_ratio = 0`,
-  `gut_capacity = 0`, `barcode_mutation_rate = 0`). Snapshots saved by v0.1 load with them.
+  `gut_capacity = 0`, `barcode_mutation_rate = 0`, `fair_birth_slots = false`). Snapshots saved by
+  v0.1 load with them.
 
 ## 9. Parameters
 
@@ -143,9 +144,10 @@ parameter, run `lifesynth params --write docs/odd.md`.
 | world | `total_biomass` | 12000.0 | biomass units | 1000 to 50000 |  |  |  | Total matter in the closed dish: dissolved nutrients + food + organisms. |
 | world | `initial_organisms` | 140 |  | 0 to 2000 |  |  |  | Organisms seeded at t=0. |
 | world | `initial_algae` | 700 |  | 0 to 5000 |  |  |  | Algae particles seeded at t=0. |
-| world | `max_organisms` | 1400 |  | 50 to 10000 |  |  |  | Hard population cap (performance guard). At the cap, which ready parents reproduce is decided at random. |
+| world | `max_organisms` | 1400 |  | 50 to 10000 |  |  |  | Hard population cap (performance guard). Births beyond it are refused and counted as births_blocked. |
+| world | `fair_birth_slots` | True |  |  | yes | placeholder |  | At the population cap, budding parents and mated pairs compete for the free places at random. Off = budding parents go first, as in v0.1, so mating stops in a full dish. |
 | world | `max_food` | 3500 |  | 100 to 20000 |  |  |  | Cap on algae + detritus particles. |
-| world | `auto_reseed` | True |  |  | yes |  |  | If life goes extinct, re-seed ancestral cells ('abiogenesis'). |
+| world | `auto_reseed` | True |  |  | yes |  |  | When fewer than 5 organisms are left, re-seed a new lineage of the ancestral protist every 50 ticks ('abiogenesis'). Each re-seed is counted as reseeds in the statistics. |
 | light | `light_intensity` | 1.0 | x noon sunlight | 0.0 to 2.0 | yes |  |  | Sunlight intensity. |
 | light | `day_length` | 1800 | ticks | 200 to 20000 | yes |  |  | Ticks per day/night cycle. |
 | light | `night_light` | 0.08 | x noon sunlight | 0.0 to 1.0 | yes |  |  | Light level at midnight relative to noon. |
@@ -155,7 +157,7 @@ parameter, run `lifesynth params --write docs/odd.md`.
 | light | `light_saturation` | 0.6 | x noon sunlight | 0.0 to 2.0 | yes | plausible | Jassby & Platt 1976 | Light level I_k above which photosynthesis levels off (P-I curve). 0 = linear in light, as in v0.1. |
 | light | `photoinhibition` | 0.15 | per unit light | 0.0 to 1.0 | yes | plausible | Platt, Gallegos & Harrison 1980 | Photoinhibition beta: how fast photosynthesis falls in very bright light. |
 | chemistry | `nutrient_diffusion` | 0.18 | per tick | 0.0 to 0.24 | yes | plausible | Fick's law of diffusion | Diffusion coefficient of dissolved nutrients (Fick's law). |
-| chemistry | `michaelis_k` | 0.35 | nutrient units | 0.01 to 5.0 | yes | validated | Monod 1949 | Half-saturation constant K for nutrient uptake (Michaelis-Menten / Monod). |
+| chemistry | `michaelis_k` | 0.35 | nutrient units | 0.01 to 5.0 | yes | plausible | Monod 1949 | Half-saturation constant K for nutrient uptake (Michaelis-Menten / Monod). |
 | chemistry | `pheromone_diffusion` | 0.2 | per tick | 0.0 to 0.24 | yes | plausible | Fick's law of diffusion | Pheromone diffusion coefficient. |
 | chemistry | `pheromone_decay` | 0.02 | per tick | 0.0 to 0.5 | yes | placeholder |  | Pheromone decay per tick. |
 | ecology | `algae_growth` | 0.03 | per tick | 0.0 to 0.05 | yes | plausible | Verhulst logistic growth | Max relative growth rate of algae (logistic growth). |
@@ -174,10 +176,10 @@ parameter, run `lifesynth params --write docs/odd.md`.
 | physiology | `lipocyte_storage` | 5.0 | biomass units | 0.0 to 20.0 |  | placeholder |  | Extra reserve per lipocyte. |
 | physiology | `growth_interval` | 40 | ticks | 1 to 500 |  | placeholder |  | Minimum ticks between two cell divisions during development. |
 | physiology | `eat_rate` | 0.06 | biomass units per tick | 0.0 to 0.5 |  | plausible | Holling 1959 | Biomass a phagocyte can ingest per tick. |
-| physiology | `attack_rate` | 0.04 | biomass units per tick | 0.0 to 0.5 |  | plausible | Holling 1959 | Biomass a phagocyte can bite from prey per tick. |
+| physiology | `attack_rate` | 0.04 | biomass units per tick | 0.0 to 0.5 |  | plausible | Holling 1959 | Biomass a phagocyte can bite from prey per tick. Biting only: engulfment is set by engulf_ratio, so a dish without predation needs both at 0. |
 | physiology | `bite_damage` | 0.5 |  | 0.0 to 5.0 | yes | placeholder |  | Tissue damage per unit of biomass bitten (relative to body mass). |
 | physiology | `size_refuge` | True |  |  | yes | plausible | Boraas et al. 1998 | Size refuge: prey over 4x the predator's mass cannot be bitten. |
-| physiology | `engulf_ratio` | 1.0 | x predator cell mass | 0.0 to 3.0 | yes | plausible | Hansen, Bjornsen & Hansen 1994 | Gape limit: prey up to this multiple of the mass of one of the predator's cells, without spines, can be swallowed whole. 0 = biting only, as in v0.1. |
+| physiology | `engulf_ratio` | 1.0 | x predator cell mass | 0.0 to 3.0 | yes | plausible | Hansen, Bjornsen & Hansen 1994 | Gape limit: prey up to this multiple of the mass of one of the predator's cells, without spines, can be swallowed whole. 0 = biting only, as in v0.1. attack_rate does not affect engulfment. |
 | physiology | `gut_capacity` | 0.3 | x body mass | 0.0 to 3.0 | yes | plausible | Holling 1959 | Food-vacuole capacity. An organism whose vacuoles hold more than this stops eating until it has digested (handling time, Holling type II). 0 = instant digestion, as in v0.1. |
 | physiology | `digestion_rate` | 0.01 | x body mass per tick | 0.001 to 0.2 | yes | plausible | Holling 1959 | Food digested per tick (scaled by Q10), into free reserve space only. |
 | physiology | `photodamage` | 0.002 |  | 0.0 to 0.05 | yes | plausible |  | Health lost per tick at full light per doubling of ROS (Gene Lab strains with weak ROS defence). |

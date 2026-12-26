@@ -1,5 +1,7 @@
-# Control for size_refuge_off.toml: the same world with the size refuge on (the default).
-# Run both with the same seeds and compare how fast colonies evolve (mean_cells in history.csv).
+# The primordial dish at default settings (the size refuge is on by default). Control for
+# size_refuge_off.toml (the same dish without the refuge) and for phagotrophy.toml (the same dish
+# plus an engulfer). Run them with the same seeds and compare how fast colonies evolve
+# (mean_cells in history.csv).
 [world]
 seed = 11
 preset = "primordial"

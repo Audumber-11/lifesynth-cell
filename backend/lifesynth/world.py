@@ -250,8 +250,9 @@ class World:
         # Events since the last history sample. births_blocked counts reproduction attempts refused
         # because the population is at max_organisms (an organism that keeps trying is counted on
         # every tick), so analyses can tell when the cap, a computational guard, is what limits growth.
+        # reseeds counts auto_reseed events, so a population that nearly died out stays visible.
         self.counters = dict.fromkeys(
-            ("births", "deaths", "kills", "matings", "starved", "aged", "killed", "births_blocked"), 0)
+            ("births", "deaths", "kills", "matings", "starved", "aged", "killed", "births_blocked", "reseeds"), 0)
         self.totals = dict(self.counters)
         self.records = {"max_cells": 1, "max_generation": 0, "max_species": 0, "first_kill": None}
         self.strains: dict[int, dict] = {}  # Gene Lab strains released into the dish
@@ -465,7 +466,8 @@ class World:
         if len(self.orgs) < 5 and cfg.auto_reseed and self.tick % 50 == 0:
             from .presets import abiogenesis
 
-            abiogenesis(self)
+            if abiogenesis(self):
+                self.counters["reseeds"] += 1
         if self.tick % 10 == 0:
             self.species.update_counts(self.orgs.species, self.tick)
             self._drain_species_events()
@@ -1037,11 +1039,19 @@ class World:
             & (O.age >= cfg.min_repro_age)
         )
         parents = np.nonzero(ready)[0]
-        self.counters["births_blocked"] += max(len(parents) + len(mating) - max(room, 0), 0)
+        wanted = len(parents) + len(mating)  # one place per budding parent and per mated pair
+        self.counters["births_blocked"] += max(wanted - max(room, 0), 0)
         if room <= 0:
             return
-        if len(parents) > room:
-            parents = rng.choice(parents, room, replace=False)
+        if wanted > room and cfg.fair_birth_slots:
+            # The cap is a computational guard, not biology, so it must not favour one way of
+            # reproducing: the free places go to a random selection of all would-be births.
+            pick = rng.choice(wanted, room, replace=False)
+            budding = pick < len(parents)
+            mating = [mating[i] for i in np.sort(pick[~budding] - len(parents))]
+            parents = parents[np.sort(pick[budding])]
+        elif len(parents) > room:
+            parents = rng.choice(parents, room, replace=False)  # v0.1: budding parents went first
         room -= len(parents)
         invest = ctx.tr["offspring_investment"]
         if len(parents):

@@ -143,6 +143,12 @@ li.predation .e-ico { color: #ff6f6f; }
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5); white-space: pre-line; animation: fadein 0.12s ease;
 }
 @keyframes fadein { from { opacity: 0; transform: translateY(-2px); } }
+/* Touch screens: a long press shows the tip (tips.js), so it must not also select text or open a callout.
+   A tip shown by touch takes taps, so tapping it hides it without pressing what is under it. */
+.tip.touch { pointer-events: auto; -webkit-user-select: none; user-select: none; }
+@media (hover: none) {
+  [data-tip] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
 
 /* ---------------------------------------------------------------- toasts */
 #toasts {

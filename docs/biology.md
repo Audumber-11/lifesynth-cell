@@ -5,6 +5,12 @@ controls it (`WorldConfig` field, see `backend/lifesynth/config.py`), and the li
 If you disagree with an assumption, open a **Biology proposal** issue. That is how this model
 improves.
 
+Every parameter also carries an **evidence label** for the rule it controls, shown in the app's
+settings and listed in [odd.md](odd.md): *validated* (the rule reproduces a published pattern in
+the project's validation study), *plausible* (it follows published biology but has not been checked
+against data here) or *placeholder* (a modelling convenience with no direct biological basis yet).
+No value is calibrated to a real organism.
+
 > Units: 1 length unit = 1 cell radius; 1 tick ≈ a few seconds of microbial time; biomass is
 > measured in "nutrient units", and dissolved nutrients and organic matter use the same currency.
 
@@ -15,19 +21,20 @@ improves.
 The dish is a **closed system for matter**. Four pools always add up to `total_biomass`:
 
 ```
-dissolved nutrients (grid) + algae + detritus + living organisms (reserve + cell structure) = constant
+dissolved nutrients (grid) + algae + detritus + living organisms (reserve + food vacuoles + cell structure) = constant
 ```
 
 | Process | Transfer | Code |
 |---|---|---|
 | Photosynthesis | nutrients → organism reserve | `World._photosynthesis` |
 | Algal growth & seeding | nutrients → algae | `World._photosynthesis`, `_food_dynamics` |
-| Feeding | algae/detritus → reserve (assimilated) + nutrients (egested) | `World._feed` |
-| Predation | prey reserve → predator reserve + nutrients | `World._predation` |
+| Feeding | algae/detritus → food vacuoles (assimilated) + nutrients (egested) | `World._feed` |
+| Predation | whole prey, or the prey's reserve → predator's food vacuoles + nutrients | `World._predation` |
+| Digestion | food vacuoles → reserve | `World._metabolism` |
 | Respiration, repair, signalling | reserve → nutrients | `World._metabolism` |
 | Development | reserve → cell structure | `World._develop` |
 | Reproduction | parent reserve → offspring structure + reserve | `World._birth` |
-| Death | structure + reserve → detritus | `World._remove_dead` |
+| Death | structure + reserve + undigested food → detritus (swallowed prey leave none) | `World._remove_dead` |
 | Decomposition | detritus/algae → nutrients | `World._food_dynamics` |
 
 **Light is the only energy input.** It sets the *rate* at which nutrients can be fixed, but adds
@@ -58,16 +65,22 @@ real phytoplankton.
 ## 3. Nutrient uptake and photosynthesis
 
 ```
-P = photosynthesis_rate · photo_capacity · cell_area · L_eff · N / (K + N)
+P    = photosynthesis_rate · photo_capacity · cell_area · f(L_eff) · N / (K + N)
+f(I) = (1 − e^(−I/I_k)) · e^(−β·I)  /  ((1 − e^(−1/I_k)) · e^(−β))          (f = 1 at noon sunlight)
 ```
+
+`f` is the **photosynthesis–irradiance (P–I) curve**: linear in dim light, saturating above
+`I_k` (`light_saturation`, *Jassby & Platt 1976*), and falling again in very bright light
+(**photoinhibition**, `photoinhibition` = β, *Platt, Gallegos & Harrison 1980*). It is scaled so that
+noon sunlight gives the same rate as the old linear rule; `light_saturation = 0` restores it.
 
 `N / (K + N)` is the **Michaelis–Menten / Monod** saturating uptake (`michaelis_k` = half-saturation
 constant). Photocytes and algae draw on the same grid cell. When demand exceeds supply, every
 consumer gets the same fraction, so the pool never goes negative.
 *References: Michaelis & Menten 1913; Monod 1949.*
 
-Algae grow **logistically**: `dE/dt = r · L · N/(K+N) · E · (1 − E/E_max)` (`algae_growth`,
-`algae_max_energy`; Verhulst 1838).
+Algae grow **logistically** with the same light response: `dE/dt = r · f(L) · N/(K+N) · E · (1 − E/E_max)`
+(`algae_growth`, `algae_max_energy`; Verhulst 1838).
 
 ## 4. Diffusion
 
@@ -84,12 +97,21 @@ It is stable for D ≤ 0.25 (`nutrient_diffusion`, `pheromone_diffusion`). Phero
 ## 5. Metabolism
 
 ```
-cost_basal = basal_metabolism · (Σ upkeep_i · area)^kleiber_exponent · Q10^((T − 20)/10) · (1 + 0.25·lifespan_gene)
+cost_basal  = basal_metabolism · (Σ upkeep_i · area)^b · Q10^((T − 20)/10) · (1 + 0.25·lifespan_gene) · upkeep_strain
 cost_motion = movement_cost · motor_capacity · (|thrust| + 0.4|turn|)
+digestion   = min(food in vacuoles, digestion_rate · mass · Q10^((T − 20)/10), free reserve space)
 ```
 
-- **Kleiber's law**: metabolic rate ∝ M^0.75, so larger organisms are cheaper per cell, an
-  economy of scale for multicellularity. *Kleiber 1932; West, Brown & Enquist 1997.*
+- **Metabolic scaling** (`kleiber_exponent` = b): by default b = 1, so every cell pays its own
+  way. Across protists metabolic rate scales about linearly with mass; the ¾ power of Kleiber's law
+  holds for animals, whose transport networks make large bodies cheaper per cell
+  (*DeLong et al. 2010; Kleiber 1932; West, Brown & Enquist 1997*). v0.1 used b = 0.75, which gave
+  colonies a free economy of scale. With b = 1, multicellularity still evolves from the unicellular
+  ancestor, though less often, so the advantages that remain (faster swimming, division of labour,
+  bigger reserves, refuge from engulfers) are the ones that do the work.
+- **Gene Lab strains** carry an `upkeep_strain` multiplier (1 for natural organisms): the part of a
+  growth change that the virtual cell's income does not explain, such as an expression burden
+  (see [systems-biology.md](systems-biology.md)).
 - **Q10 = 2** by default: metabolism doubles for every 10 °C (`temperature`, `q10`). The test
   `test_temperature_raises_metabolic_cost` checks this.
 - **Upkeep per cell type** differs. Neural and sensory tissue (oculocytes) is expensive; storage
@@ -125,8 +147,8 @@ yeast takes when *ACE2* is disrupted (Ratcliff et al. 2015).
 
 ## 8. Reproduction and life history
 
-- **Fission (asexual).** When fully developed and above `repro_threshold` × capacity, the parent
-  builds one zygote cell and endows it with `offspring_investment` × its spare reserve. Many cheap
+- **Budding (asexual).** When fully developed and above `repro_threshold` × capacity, the parent
+  stays whole, builds one new cell and endows it with `offspring_investment` × its spare reserve. Many cheap
   offspring or few well-provisioned ones is the **r/K trade-off**, and it evolves.
 - **Sex.** Two touching, mature, willing organisms (brain output `mate` > 0) whose traits differ
   by less than `mate_compatibility` (**reproductive isolation**) each pay half. The child's traits
@@ -164,12 +186,16 @@ hand-wired (`presets.py`, `BrainBuilder`) and then left to evolution.
 
 ## 11. Locomotion at low Reynolds number
 
-Microbes live where viscosity dominates inertia, so motion is **overdamped** (*Purcell 1977*):
+Microbes live where viscosity dominates inertia, so motion is **overdamped** (*Purcell 1977*): a
+cell's velocity follows its thrust at once and it stops the moment it stops swimming.
 
 ```
-v ← (v + F/m) / (1 + γ/m),   γ = drag · size · √n_cells          (Stokes drag ∝ radius of the colony)
+v = F / γ,   γ = drag · size · √n_cells          (Stokes drag ∝ radius of the colony)
 F = thrust · motor_capacity · thrust_force · heading
 ```
+
+Turning works the same way with a rotational drag. `low_reynolds = false` restores the v0.1 rule,
+in which momentum decayed over a few ticks (`v ← (v + F/m) / (1 + γ/m)`, same top speed).
 
 Drag grows with the colony radius (about √cells) while thrust grows with the number of
 flagellocytes, so **larger colonies swim faster per flagellum**. Faster swimming is one proposed
@@ -181,13 +207,31 @@ advantage of multicellularity. **Brownian motion** is added with amplitude ∝ �
 - **Digestive trade-off**: `eff_algae = 0.6·(1−diet)^1.2`, `eff_meat = 0.85·diet^1.2`. Plant matter
   is assimilated less efficiently than meat, as in real herbivores and carnivores. Food with
   efficiency below 10% is not eaten. The unassimilated part is egested as nutrients.
-- **Predation**: a phagocyte whose organism's `attack` output is positive bites the cells it
-  touches. The bite drains the prey's reserve and wounds its tissue (`bite_damage`).
-- **Size refuge / gape limitation**: the bite strength is multiplied by `clip(2·m_pred/m_prey − 0.5, 0, 1)`.
-  Prey up to about 1.3× the predator's mass are bitten at full strength, heavier prey less, and prey
-  more than 4× heavier are immune. Predation can therefore **select for colonies**, as a phagotrophic flagellate selected
-  *Chlorella* to become colonial in Boraas, Seale & Boxhorn (1998). Toggle it with `size_refuge`.
+- **Food vacuoles and handling time**: everything eaten goes into food vacuoles first and is
+  digested into the reserve at `digestion_rate` × body mass per tick. An organism whose vacuoles
+  hold more than `gut_capacity` × its body mass stops feeding and attacking until it has digested.
+  A predator that has just eaten is therefore busy for a while, which gives the saturating
+  **Holling type II** functional response (*Holling 1959*). `gut_capacity = 0` restores instant
+  digestion.
+- **Engulfment (phagocytosis)**: a phagocyte whose organism's `attack` output is positive can
+  swallow a touching organism whole if the prey weighs no more than `engulf_ratio` × **one** of the
+  predator's cells and has no spines. Swallowing is a single-cell act, so a colony heavier than one
+  engulfer cell is a refuge. Capture succeeds with probability `feeding capacity × attack × cell area`
+  (at most one prey per predator per tick). The whole prey (reserve, vacuoles and structure) is
+  assimilated at the meat efficiency into the predator's vacuoles and the rest returns to the water;
+  no corpse is left. Gape-limited protists typically eat prey up to about their own size
+  (*Hansen, Bjørnsen & Hansen 1994*).
+- **Biting (nibbling)**: prey that cannot be swallowed, or that escapes capture, is bitten. The
+  bite drains its reserve and wounds its tissue (`bite_damage`).
+- **Size refuge**: the bite strength is multiplied by `clip(2·m_pred/m_prey − 0.5, 0, 1)`. Prey up to
+  about 1.3× the predator's mass are bitten at full strength, heavier prey less, and prey more than
+  4× heavier are immune. Together with the engulfment limit, predation can **select for colonies**,
+  as a phagotrophic flagellate selected *Chlorella* to become colonial in Boraas, Seale & Boxhorn
+  (1998). Toggle the bite refuge with `size_refuge`; the `phagotrophy` preset pairs the ancestral
+  protist with an engulfer (*Phagomonas vorax*, modelled on *Ochromonas*).
 - **Spines**: biting a spinocyte fails and wounds the attacker (`spine_damage`).
+- **Kills** are credited to the last attacker whose bite landed in the past ~20 ticks (until the
+  victim's pain fades), or to the engulfer.
 
 ## 13. Homeostasis, ageing and death
 
@@ -204,6 +248,15 @@ normalised by body size. A newborn whose genome is further than `speciation_thre
 species' **founder** founds a new species. It gets a generated **binomial name**: the genus from its
 dominant cell type and body size (*Chloro-coccus*, *Phago-sphaera*, …), plus a random epithet. The
 registry records parents, births, extinctions and population peaks, which makes up the phylogeny.
+
+**A neutral DNA barcode.** Every genome also carries a 64-nucleotide barcode that has no effect on
+the organism. It is inherited from one parent (like mitochondrial *COI*, the animal barcode gene;
+*Hebert et al. 2003*) and mutates at a fixed `barcode_mutation_rate` per site per generation with
+Jukes–Cantor substitutions, so it ticks like a **molecular clock** (*Kimura 1968*). Each organism
+records both its parents. The tree can be downloaded as **Newick** (for ete, Bio.Phylo, R's ape or
+iTOL) or in the **ALife phylogeny standard** (*Lalejini et al. 2019*), and `lifesynth run
+--genealogy` writes every organism ever born with both parents and its barcode. Students can align
+the barcodes of a sample, rebuild the tree and compare it with the true one.
 
 ## 15. Cellular automata (CA Lab)
 
@@ -222,4 +275,7 @@ registry records parents, births, extinctions and population peaks, which makes 
 - Development is a fixed list of genes, not a gene regulatory network.
 - Pheromones are one generic channel, and there is no quorum-sensing threshold logic.
 - Temperature is uniform in space.
-- Parameters are plausible but **not yet calibrated** against measured protist physiology.
+- Parameters are plausible but **not yet calibrated** against measured protist physiology; units
+  are the model's own. See the evidence labels in [odd.md](odd.md).
+- The Gene Lab cell is a teaching chimera: bacterial regulators (RelA, CRP, NtrC, OxyR) with
+  eukaryotic light harvesting and RNAi, and randomly generated placeholder gene sequences.

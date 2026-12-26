@@ -7,14 +7,18 @@
                                                     v
                                 PHENOME (growth, energy, stress, motility) --> ECOLOGY (fitness in the dish)
 
-A coarse-grained "whole-cell" model of a photosynthetic, phagotrophic protist with
-16 genes plus a lumped housekeeping sector. It follows the resource-allocation tradition
-of Scott et al. 2010 (Science, bacterial growth laws), Weiße et al. 2015 (PNAS, mechanistic
-links between gene expression and growth) and the whole-cell idea of Karr et al. 2012 (Cell).
+A coarse-grained resource-allocation model of a photosynthetic, phagotrophic protist with
+16 genes plus a lumped housekeeping sector. It follows the tradition of Scott et al. 2010
+(Science, bacterial growth laws) and Weiße et al. 2015 (PNAS, mechanistic links between gene
+expression and growth). It is not a whole-cell model in the sense of Karr et al. 2012 (Cell):
+it has 16 genes, not a genome, and its regulators are borrowed from bacteria (RelA, CRP, NtrC,
+OxyR) while its light harvesting and RNAi are eukaryotic, so it is a teaching chimera rather
+than a real species.
 
 * **Genome**: each gene has a promoter (transcription rate and the transcription-factor
-  binding sites it carries), a ribosome-binding strength, and an abridged coding sequence
-  that is translated with the standard genetic code. A point mutation can be silent,
+  binding sites it carries), a ribosome-binding strength, and a short placeholder coding
+  sequence (randomly generated, not the real gene) that is translated with the standard
+  genetic code. A point mutation can be silent,
   missense, nonsense, start-loss or frameshift, and its effect on protein activity and
   stability depends on where it lands: active site, buried core or surface.
 * **Transcriptome**: ``dm/dt = α·promoter·Π(regulation)·energy − (δm + μ)·m``
@@ -625,7 +629,14 @@ def _reference_wt() -> tuple[dict, dict]:
 
 
 def ecology(edits: dict | None) -> dict:
-    """Map the cell's molecular phenotype onto the organism-level multipliers used in the dish."""
+    """Map the cell's molecular phenotype onto the organism-level multipliers used in the dish.
+
+    Each multiplier compares the edited cell with the wild type in the same environment. Income
+    (photosynthesis, digestion) maps directly. Growth is not mapped as a speed: the part of a
+    growth change that income does not explain is spent on maintenance (expression burden,
+    repair, futile cycles), so it becomes an upkeep multiplier on the organism's basal cost.
+    A strain that grows at half speed on an unchanged income pays double upkeep in the dish.
+    """
     params, notes = parse_edits(edits)
     ref_wt, bright_wt = _reference_wt()
     if not notes:
@@ -642,7 +653,7 @@ def ecology(edits: dict | None) -> dict:
         "digestion": ratio(ref["fluxes"]["digestion"], ref_wt["fluxes"]["digestion"]),
         "motility": ratio(ref["phenome"]["motility"], ref_wt["phenome"]["motility"]),
         "storage": ratio(ref["phenome"]["lipid_store"], ref_wt["phenome"]["lipid_store"], 0.2),
-        "growth": ratio(ref["phenome"]["growth_rate"], ref_wt["phenome"]["growth_rate"], 0.02),
+        "upkeep": _upkeep(ref, ref_wt),
         "stress": ratio(bright["phenome"]["ros"], bright_wt["phenome"]["ros"], 1.0, 20.0),
     }
     return {
@@ -653,7 +664,20 @@ def ecology(edits: dict | None) -> dict:
     }
 
 
-ECO_KEYS = ["photosynthesis", "digestion", "motility", "storage", "growth", "stress"]
+def _upkeep(ref: dict, ref_wt: dict) -> float:
+    """Upkeep multiplier = income ratio / growth ratio, from 1/3 to 5 (5 if the cell cannot grow).
+
+    Income is fixed carbon plus digested food; digestion feeds 0.4 to sugar and 0.4 to amino acids.
+    """
+    growth = ref["phenome"]["growth_rate"] / max(ref_wt["phenome"]["growth_rate"], 1e-12)
+    if growth < 0.02:
+        return 5.0
+    f, fw = ref["fluxes"], ref_wt["fluxes"]
+    income = (f["fixation"] + 0.8 * f["digestion"]) / max(fw["fixation"] + 0.8 * fw["digestion"], 1e-12)
+    return float(np.clip(income / growth, 1.0 / 3.0, 5.0))
+
+
+ECO_KEYS = ["photosynthesis", "digestion", "motility", "storage", "upkeep", "stress"]
 
 
 # =============================================================================== presets & description

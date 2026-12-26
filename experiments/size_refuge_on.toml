@@ -1,0 +1,6 @@
+# Control for size_refuge_off.toml: the same world with the size refuge on (the default).
+# Run both with the same seeds and compare how fast colonies evolve (mean_cells in history.csv).
+[world]
+seed = 11
+preset = "primordial"
+size_refuge = true

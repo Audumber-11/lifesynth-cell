@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import __version__, brain, celltypes, genome, presets, vcell
+from . import __version__, brain, celltypes, genome, phylo, presets, vcell
 from .celltypes import CELL_TYPES, FEED, LIPOCYTE, PHOTO
 from .genome import TRAITS, decode_traits
 from .lenia import Lab
@@ -78,6 +78,9 @@ def organism_detail(world, org_id: int) -> dict | None:
         "age": int(O.age[i]),
         "generation": int(O.generation[i]),
         "parent": int(O.parent[i]),
+        "parent2": int(O.parent2[i]),
+        "barcode": genome.barcode_dna(O.barcode[i]),
+        "gut": round(float(O.gut[i]), 3),
         "children": int(O.children[i]),
         "kills": int(O.kills[i]),
         "energy": round(float(O.energy[i]), 3),
@@ -117,6 +120,28 @@ def species_list(world, alive_only: bool = False) -> list[dict]:
 
 def phylogeny(world, min_peak: int = 3) -> dict:
     return {"tick": world.tick, "nodes": world.species.tree(min_peak=min_peak)}
+
+
+EXPORTS = {
+    "newick": ("tree.nwk", "text/x-nh"),
+    "alife": ("phylogeny.csv", "text/csv"),
+    "population": ("population.csv", "text/csv"),
+}
+
+
+def export(world, kind: str, min_peak: int = 0) -> dict:
+    """A file for other software: the species tree (Newick or ALife CSV) or the living population."""
+    if kind not in EXPORTS:
+        raise ValueError(f"unknown export '{kind}' (choose from {', '.join(EXPORTS)})")
+    if kind == "newick":
+        text = phylo.species_newick(world.species, world.tick, min_peak)
+    elif kind == "alife":
+        text = phylo.species_alife_csv(world.species, min_peak)
+    else:
+        text = phylo.population_csv(world)
+    name, media = EXPORTS[kind]
+    stem, ext = name.rsplit(".", 1)
+    return {"filename": f"lifesynth-{stem}-tick{world.tick}.{ext}", "media_type": media, "text": text}
 
 
 def history(world, since: int = -1, limit: int = 2000) -> list[dict]:

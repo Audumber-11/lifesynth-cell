@@ -20,7 +20,7 @@ Package layout:
 | `environment.py` | Light, dissolved nutrients and pheromone fields; diffusion (Fick's law) |
 | `world.py` | The tick loop: physiology, ecology, development, reproduction, death |
 | `species.py` | Speciation, binomial names, phylogeny |
-| `presets.py` | Ancestral (LUCA) and archetype genomes, world presets |
+| `presets.py` | The ancestral protist and archetype genomes, world presets |
 | `lenia.py` | Lenia and Conway's Game of Life lab |
 | `protocol.py` | Binary frame format streamed to the 3D frontend |
 | `api.py` | Transport-independent API used by the server and the in-browser (Pyodide) build |

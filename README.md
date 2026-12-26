@@ -29,7 +29,7 @@ Lifesynth Cell is a virtual petri dish. It draws on three classics of artificial
 | **Emergent multicellularity sims** | Daughter cells that stay attached, so colonies form | Seven differentiated cell types and division of labour, grounded in snowflake-yeast and *Volvox* research |
 | **[Game of Life](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life) / [Lenia](https://arxiv.org/abs/1812.05433)** | Self-organisation from local rules | A built-in CA Lab next to the ecosystem |
 
-Every rule in the dish maps to an **established principle of biology**: Kleiber's law, Michaelis–Menten uptake, Q10, Gompertz ageing, low-Reynolds-number swimming, closed nutrient cycles, predator–prey dynamics, speciation and more. See **[docs/biology.md](docs/biology.md)**.
+Every rule in the dish maps to an **established principle of biology**: metabolic scaling and Q10, Michaelis–Menten uptake, a saturating light response, Gompertz ageing, low-Reynolds-number swimming, closed nutrient cycles, predator–prey dynamics with handling time, gape-limited engulfment, speciation and more. See **[docs/biology.md](docs/biology.md)**. Each rule is labelled *validated*, *plausible* or *placeholder* according to the evidence behind it, and the whole model is described in the standard ODD format in **[docs/odd.md](docs/odd.md)**.
 
 The **science runs in a Python backend**. The **organisms are modelled in Blender** and rendered by a **Three.js frontend**, so anyone can see what the principles produce.
 
@@ -38,7 +38,7 @@ The **science runs in a Python backend**. The **organisms are modelled in Blende
 ## Highlights
 
 - 🧬 **Genomes with three chromosomes**: physiological traits, a developmental body plan (up to 12 cells on a hex lattice), and recurrent-neural-network brains. Mutation rate is itself a gene.
-- 🔬 **Multicellularity evolves**. Start from a single undifferentiated *LUCA* cell (`--preset primordial`) and watch photosynthetic unicells, then 2-, 3- and 4-celled colonies appear and get scientific names.
+- 🔬 **Multicellularity evolves**. Start from a single undifferentiated ancestral protist (`--preset primordial`) and watch photosynthetic unicells, then 2-, 3- and 4-celled colonies appear and get scientific names.
 - 🌿 **A real food web**: algae, phototrophic colonies, grazers, mixotrophs and predators, with boom–bust cycles, a size refuge from predation and decomposition.
 - ♻️ **Matter is conserved** to 10⁻⁸ (a unit test enforces it), and light is the only energy that enters. Matter cycles; energy flows.
 - 🌳 **Live phylogeny, an evolution log and analytics**: trophic structure, biodiversity, where the matter sits, and cell-type composition.
@@ -137,16 +137,16 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 |---|---|---|
 | Cellular organisation | Bodies develop from a zygote; daughter cells stay attached | Ratcliff et al. 2012/2015 (snowflake yeast) |
 | Division of labour | Specialist cells beat the generalist protocyte | Kirk 2005; Michod 2007 (volvocine algae) |
-| Metabolism | `k·M^0.75·Q10^((T−20)/10)` | Kleiber 1932; West et al. 1997 |
-| Energy capture | `rate·light·N/(K+N)` with self-shading | Michaelis–Menten; Monod; Lambert–Beer |
+| Metabolism | `k·upkeep·Q10^((T−20)/10)`: each cell pays its own way, as in protists (Kleiber's ¾ power is an option) | DeLong et al. 2010; Gillooly et al. 2001 |
+| Energy capture | `rate·f(light)·N/(K+N)`: saturating light response with photoinhibition, and self-shading | Jassby & Platt 1976; Monod 1949; Lambert–Beer |
 | Homeostasis | Energy reserve and tissue health, repair costs energy | Cannon 1932 |
 | Growth & development | Cell-by-cell development along the body-plan genes | — |
-| Reproduction | Fission with an evolvable endowment, plus sexual recombination | r/K life-history theory |
+| Reproduction | Budding with an evolvable endowment, plus sexual recombination | r/K life-history theory |
 | Heredity & evolution | Point mutation, gene duplication/deletion, evolvable mutation rate | Ohno 1970; Lenski et al. 2003 |
 | Response to stimuli | Chemotaxis, phototaxis, eyespots, kin recognition via RNN brains | Berg 2004; Hamilton 1964 |
-| Ecology | Food web, digestive trade-offs, predator–prey cycles, size refuge | Lotka–Volterra; Gause 1934; Boraas et al. 1998 |
+| Ecology | Food web, digestive trade-offs, food vacuoles (handling time), whole-prey engulfment by single cells, size refuge | Holling 1959; Hansen et al. 1994; Boraas et al. 1998 |
 | Ageing | Gompertz–Makeham hazard, disposable-soma trade-off | Gompertz 1825; Kirkwood 1977 |
-| Speciation | Genetic-distance species, mate compatibility, phylogeny | Mayr 1942 |
+| Speciation | Genetic-distance species, mate compatibility, phylogeny, a neutral DNA barcode; trees export as Newick or in the ALife standard | Mayr 1942; Hebert et al. 2003; Lalejini et al. 2019 |
 | Gene expression & regulation (Gene Lab) | 16-gene virtual cell: transcription, ribosome-limited translation, Michaelis–Menten metabolism, five transcription factors | Scott et al. 2010; Weiße et al. 2015; Alon 2007 |
 
 The research behind these choices, and how they compare with The Bibites, multicellularity simulators and Lenia, is in **[docs/research.md](docs/research.md)**.

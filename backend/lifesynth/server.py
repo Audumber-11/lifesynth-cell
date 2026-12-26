@@ -15,6 +15,7 @@ Endpoints (all JSON unless noted):
 ``POST /api/nutrients``   ``{"amount": 2000}`` nutrient pulse
 ``GET  /api/organism/ID`` genome, body plan, brain weights and live activations
 ``GET  /api/species``     species list; ``/api/phylogeny`` for the tree
+``GET  /api/export/K``    tree as Newick (K=newick) or ALife CSV (alife); living population (population)
 ``GET  /api/history``     statistics time series (``?since=tick``)
 ``GET  /api/events``      milestones: speciation, extinctions, records (``?since=seq``)
 ``GET  /api/snapshot``    download the world (.npz); ``POST`` raw bytes to load one
@@ -269,6 +270,10 @@ def create_app(host: SimulationHost | None = None, static_dir: Path | None = Non
     @app.get("/api/phylogeny")
     async def phylogeny(min_peak: int = 3):
         return await on_sim(lambda w: api.phylogeny(w, min_peak=min_peak))
+
+    @app.get("/api/export/{kind}")
+    async def export(kind: str, min_peak: int = 0):
+        return await on_sim(lambda w: api.export(w, kind, min_peak))
 
     @app.get("/api/history")
     async def history(since: int = -1, limit: int = 2000):

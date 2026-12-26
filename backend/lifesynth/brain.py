@@ -106,7 +106,7 @@ def random_brains(rng: np.random.Generator, n: int, scale: float = 0.35, density
 
 
 class BrainBuilder:
-    """Hand-wire a brain, used for the ancestral (LUCA) and archetype genomes.
+    """Hand-wire a brain, used for the ancestral protist and archetype genomes.
 
     >>> b = BrainBuilder()
     >>> b.sense("plant_sin", 0, 2.0).act(0, "turn", 2.0)   # steer towards algae

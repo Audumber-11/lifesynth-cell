@@ -15,16 +15,16 @@ export const PRINCIPLES = [
     ref: "Kirk 2005 BioEssays; Michod 2007 PNAS",
   },
   {
-    title: "Metabolism and Kleiber's law",
-    bio: "Metabolic rate scales with body mass to the ¾ power, and with temperature by roughly 2× per 10 °C (Q10).",
-    sim: "<code>cost = k · M^0.75 · Q10^((T−20)/10)</code> plus the cost of swimming and signalling. Respiration returns matter to the medium.",
-    ref: "Kleiber 1932; West, Brown & Enquist 1997 Science",
+    title: "Metabolism and its scaling",
+    bio: "Metabolic rate roughly doubles for every 10 °C (Q10). How it scales with body mass depends on the group: about linearly in protists, to the ¾ power in animals (Kleiber's law).",
+    sim: "<code>cost = k · upkeep · Q10^((T−20)/10)</code> plus the cost of swimming and signalling, where upkeep sums the cells' maintenance. Every cell pays its own way, so colonies get no free economy of scale (Kleiber's ¾ power is an option). Respiration returns matter to the medium.",
+    ref: "DeLong et al. 2010 PNAS; Gillooly et al. 2001 Science; Kleiber 1932",
   },
   {
     title: "Photosynthesis and nutrient uptake",
     bio: "Autotrophs fix inorganic nutrients with light. Uptake saturates (Michaelis–Menten / Monod), and dense phytoplankton shade each other.",
-    sim: "<code>P = rate · light · N/(K+N)</code>, with light attenuated by <code>exp(−k·biomass)</code> (Lambert–Beer) in each patch of water.",
-    ref: "Michaelis & Menten 1913; Monod 1949",
+    sim: "<code>P = rate · f(light) · N/(K+N)</code>. <code>f</code> rises in dim light, levels off in bright light and falls under photoinhibition, and light is attenuated by <code>exp(−k·biomass)</code> (Lambert–Beer) in each patch of water.",
+    ref: "Michaelis & Menten 1913; Monod 1949; Jassby & Platt 1976; Platt et al. 1980",
   },
   {
     title: "Matter cycles, energy flows",
@@ -47,7 +47,7 @@ export const PRINCIPLES = [
   {
     title: "Reproduction and life history",
     bio: "Organisms trade many small offspring against few well-provisioned ones (r/K selection), and sex recombines genomes.",
-    sim: "Asexual fission with an evolvable <code>offspring_investment</code>. Compatible mates can recombine: traits cross over, hidden neurons are inherited whole, body plans come intact from one parent.",
+    sim: "Asexual budding with an evolvable <code>offspring_investment</code>. Compatible mates can recombine: traits cross over, hidden neurons are inherited whole, body plans come intact from one parent.",
     ref: "MacArthur & Wilson 1967",
   },
   {
@@ -65,20 +65,20 @@ export const PRINCIPLES = [
   {
     title: "Life at low Reynolds number",
     bio: "For microbes viscosity dominates: they stop the moment they stop swimming, and they jitter from Brownian motion.",
-    sim: "Overdamped Stokes drag that scales with colony radius (bigger colonies swim faster per flagellum), plus thermal noise (Stokes–Einstein).",
+    sim: "Velocity follows thrust at once (<code>v = F/γ</code>) and drops to zero when thrust stops. Stokes drag scales with colony radius, so bigger colonies swim faster per flagellum. Thermal noise follows Stokes–Einstein.",
     ref: "Purcell 1977 Am. J. Phys.",
   },
   {
     title: "Food webs and predator–prey cycles",
     bio: "Energy passes up trophic levels inefficiently, and predator and prey populations oscillate.",
-    sim: "A diet gene trades plant against meat digestion (assimilation up to 60% for algae, 85% for meat). Hunters bite non-kin, and boom–bust cycles emerge.",
-    ref: "Lotka 1925; Volterra 1926; Gause 1934",
+    sim: "A diet gene trades plant against meat digestion (assimilation up to 60% for algae, 85% for meat). Food goes into vacuoles and is digested at a limited rate, so a full predator stops hunting for a while (handling time, a Holling type II response). Hunters attack non-kin, and boom–bust cycles emerge.",
+    ref: "Lotka 1925; Volterra 1926; Gause 1934; Holling 1959",
   },
   {
     title: "Defence and the size refuge",
     bio: "Predators are gape-limited, so being big is a defence. Predation can select unicells to form colonies.",
-    sim: "Bites fade out on prey more than about 2× the predator's mass, and spinocytes wound attackers.",
-    ref: "Boraas, Seale & Boxhorn 1998 Evol. Ecol.",
+    sim: "Swallowing is done by one cell, so a phagocyte can engulf prey up to its own mass whole, and a colony heavier than that is safe from engulfers. Bigger prey can only be nibbled, and bites fade out on prey 1.3 to 4 times the predator's mass. Spiny prey cannot be swallowed, and spinocytes wound attackers.",
+    ref: "Boraas, Seale & Boxhorn 1998 Evol. Ecol.; Hansen, Bjørnsen & Hansen 1994 Limnol. Oceanogr.",
   },
   {
     title: "Ageing",
@@ -89,8 +89,8 @@ export const PRINCIPLES = [
   {
     title: "Speciation and phylogeny",
     bio: "Lineages diverge until they form distinct species, and the tree of life records their history.",
-    sim: "A newborn that drifts past the speciation threshold from its species' founder founds a new species, with a generated binomial name. Mating needs genetic compatibility.",
-    ref: "Mayr 1942; Darwin 1859",
+    sim: "A newborn that drifts past the speciation threshold from its species' founder founds a new species, with a generated binomial name. Mating needs genetic compatibility. Each genome also carries a neutral 64-base DNA barcode that mutates like a molecular clock, so a tree rebuilt from barcodes can be checked against the true one (export it as Newick or in the ALife standard).",
+    ref: "Mayr 1942; Darwin 1859; Kimura 1968; Hebert et al. 2003",
   },
   {
     title: "Rhythms, heterogeneity and signals",
@@ -101,7 +101,7 @@ export const PRINCIPLES = [
   {
     title: "Central dogma and systems biology (Gene Lab)",
     bio: "Genes are transcribed into mRNA and translated into proteins that catalyse metabolism. Metabolites feed back on gene expression through transcription factors.",
-    sim: "A 16-gene virtual cell with ribosome-limited translation (proteome allocation) and feedback-regulated metabolism. Edit its DNA, promoters or binding sites and watch the <code>genome → transcriptome → proteome → metabolome → phenome</code> respond, then release it into the dish.",
+    sim: "A 16-gene virtual cell with ribosome-limited translation (proteome allocation) and feedback-regulated metabolism. Edit its DNA, promoters or binding sites and watch the <code>genome → transcriptome → proteome → metabolome → phenome</code> respond, then release it into the dish, where it photosynthesises, digests, swims, stores, pays upkeep and copes with bright light differently. The gene sequences are placeholders, and the cell mixes bacterial regulators with eukaryotic parts, so it teaches principles rather than one species.",
     ref: "Scott et al. 2010 Science; Weiße et al. 2015 PNAS; Alon 2007 Nat. Rev. Genet.",
   },
   {

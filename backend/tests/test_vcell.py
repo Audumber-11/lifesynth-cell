@@ -65,7 +65,10 @@ def test_sod_knockout_suffers_in_bright_light():
 def test_overexpression_burden_and_transcriptome_proteome_discordance():
     burden = _sim({"genes": {"fliC": {"promoter": 8}}})
     assert burden["log2fc"]["proteome"]["fliC"] > 2
-    assert burden["ecology"]["multipliers"]["growth"] < 0.97  # ribosomes are shared
+    # Ribosomes are shared: the cell grows slower on the same income, so it pays more upkeep in the dish.
+    mu_wt, mu = (burden[k]["before"]["phenome"]["growth_rate"] for k in ("wild_type", "mutant"))
+    assert mu < 0.97 * mu_wt
+    assert burden["ecology"]["multipliers"]["upkeep"] > 1.03
     # A nonsense allele: mRNA up (the starving cell keeps inducing it), protein function gone.
     seq = vcell._point_mutation("amtB", "nonsense")
     r = _sim({"genes": {"amtB": {"sequence": seq}}}, "starvation")

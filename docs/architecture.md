@@ -144,4 +144,4 @@ LSODA: first to steady state, then through the perturbation. It returns the omic
 fold changes, the time series and the ecological multipliers. `POST /api/vcell/release` computes
 the multipliers off-thread, then spawns the engineered organisms and their controls on the
 simulation thread. Each organism stores `strain` and `vmult` (6 floats), which children inherit
-and which scale photosynthesis, digestion, motility, storage, growth speed and photo-damage.
+and which scale photosynthesis, digestion, motility, storage, upkeep cost and photo-damage.

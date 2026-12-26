@@ -1,0 +1,7 @@
+# The ancestral protist with a gape-limited engulfer (Phagomonas vorax, modelled on Ochromonas).
+# Question: does predation by a predator that swallows single cells whole select for colonies, as
+# Ochromonas selected Chlorella in Boraas, Seale & Boxhorn (1998)? Compare prey body size
+# (mean_cells in history.csv) with primordial.toml, which has no predator, over several seeds.
+[world]
+seed = 11
+preset = "phagotrophy"

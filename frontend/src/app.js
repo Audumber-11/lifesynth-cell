@@ -670,7 +670,14 @@ export class App {
         <h2>${icon("tree")} Phylogeny: the family tree</h2>
         <p class="sub">Every species that reached 3+ individuals. Time runs left to right; a branch is where a new species split from its parent.
           Line width shows peak population, and colour is the heritable pigment. Hover a line for details.</p>
+        <p class="sub exports">Download for other software:
+          <button data-export="newick" data-tip="The species tree in Newick format, for ete, Bio.Phylo, R (ape) or iTOL. Branch lengths are in ticks.">tree (.nwk)</button>
+          <button data-export="alife" data-tip="Every species with its ancestor, origin and extinction time (ALife phylogeny standard)">species table (.csv)</button>
+          <button data-export="population" data-tip="Every living organism with both parents and its neutral DNA barcode">organisms + barcodes (.csv)</button></p>
         <canvas id="tree-canvas"></canvas>`;
+      overlay.querySelectorAll("[data-export]").forEach((b) => {
+        b.onclick = () => this.downloadExport(b.dataset.export);
+      });
       overlay.classList.remove("hidden");
       this.drawTree();
     } else {
@@ -687,6 +694,19 @@ export class App {
   setStrains(strains) {
     this.strains = strains;
     this.organisms?.setStrains(strains);
+  }
+
+  async downloadExport(kind) {
+    try {
+      const file = await this.client.get(`/api/export/${kind}`);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([file.text], { type: file.media_type }));
+      a.download = file.filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (err) {
+      this.toast(`Export failed: ${err.message}`, { kind: "error" });
+    }
   }
 
   async drawTree() {
@@ -738,17 +758,25 @@ export class App {
       (groups[p.group] ||= []).push(p);
     }
     const timers = {};
+    // How well supported the rule behind a parameter is (see docs/odd.md).
+    const EVIDENCE_TIP = {
+      validated: "Validated: this rule reproduces a published pattern in the project's validation study",
+      plausible: "Plausible: this rule follows published biology but has not been checked against data here",
+      placeholder: "Placeholder: a modelling convenience with no direct biological basis yet",
+    };
+    const badge = (p) => (p.evidence ? `<span class="ev ev-${p.evidence}" data-tip="${EVIDENCE_TIP[p.evidence]}">${p.evidence}</span>` : "");
+    const desc = (p) => `<div class="desc">${esc(p.desc)}${p.unit ? ` <span class="unit">Unit: ${esc(p.unit)}.</span>` : ""}${p.source ? ` <span class="src">Source: ${esc(p.source)}.</span>` : ""}</div>`;
     const html = Object.entries(groups)
       .map(([g, params]) => `<div class="param-group"><h4>${g}</h4>${params
         .map((p) => {
           const label = p.name.replace(/_/g, " ");
           if (p.type === "bool") {
-            return `<div class="param" data-tip="${esc(p.desc)}"><label><input type="checkbox" data-param="${p.name}" ${p.value ? "checked" : ""}/> ${label}</label><span></span><div class="desc">${esc(p.desc)}</div></div>`;
+            return `<div class="param" data-tip="${esc(p.desc)}"><label><input type="checkbox" data-param="${p.name}" ${p.value ? "checked" : ""}/> ${label} ${badge(p)}</label><span></span>${desc(p)}</div>`;
           }
           const step = p.step ?? (p.type === "int" ? 1 : (p.max - p.min) / 100);
-          return `<div class="param"><label for="p-${p.name}">${label}</label><output id="o-${p.name}">${p.value}</output>
+          return `<div class="param"><label for="p-${p.name}">${label} ${badge(p)}</label><output id="o-${p.name}">${p.value}</output>
             <input type="range" id="p-${p.name}" data-param="${p.name}" min="${p.min}" max="${p.max}" step="${step}" value="${p.value}"/>
-            <div class="desc">${esc(p.desc)}</div></div>`;
+            ${desc(p)}</div>`;
         })
         .join("")}</div>`)
       .join("");

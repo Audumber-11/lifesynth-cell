@@ -77,7 +77,7 @@ def test_brain_forward_shapes_and_bounds():
     assert np.all(np.abs(out) <= 1)
 
 
-def test_luca_steers_towards_food():
+def test_ancestral_protist_steers_towards_food():
     g = ARCHETYPES["luca"].genome()
     x = np.zeros((2, brain.N_IN), np.float32)
     x[:, brain.IDX["bias"]] = 1

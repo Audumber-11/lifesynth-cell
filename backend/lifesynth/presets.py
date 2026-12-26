@@ -276,8 +276,11 @@ def populate(world, preset: str) -> None:
         world.add_food(world.random_positions(n_alg, margin=3.0), energy, 0)
 
 
-def abiogenesis(world) -> None:
-    """Life re-emerges after an extinction: a new lineage of the ancestral protist appears."""
+def abiogenesis(world) -> bool:
+    """Life re-emerges after a collapse: a new lineage of the ancestral protist appears.
+
+    Returns False if the water holds too few nutrients to build it.
+    """
     arch = ARCHETYPES["luca"]
     founder = arch.genome()
     # A new lineage, unrelated to the old one. (Hashed rather than drawn, so that re-seeding
@@ -287,9 +290,10 @@ def abiogenesis(world) -> None:
     try:
         seed_archetype(world, "luca", 24, species=sid, jitter=1.0, barcode=founder.barcode[0])
     except ValueError:
-        return
+        return False
     world.log_event("abiogenesis", "Life was re-seeded after a collapse: a new lineage of the ancestral protist "
                     "appears.", species=sid)
+    return True
 
 
 def describe() -> dict:

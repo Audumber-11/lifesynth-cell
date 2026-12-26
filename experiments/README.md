@@ -15,7 +15,7 @@ This writes `runs/<name>/history.csv` (time series), `species.json` (phylogeny),
 | `baseline.toml` | Reference ecosystem: how long do all trophic levels coexist? |
 | `primordial.toml` | How fast does multicellularity evolve from a single-celled ancestral protist? |
 | `size_refuge_off.toml` | Is predation with a size refuge what drives multicellularity? (Boraas et al. 1998). Control: `size_refuge_on.toml` |
-| `phagotrophy.toml` | Does a predator that swallows single cells whole select for colonies? Compare with `primordial.toml` |
+| `phagotrophy.toml` | Does a predator that swallows single cells whole select for colonies? Control: `size_refuge_on.toml` |
 | `warming.toml` | How do +10 °C (Q10 = 2) and a higher metabolic bill reshape the food web? |
 | `eutrophication.toml` | Does doubling dissolved nutrients stabilise or destabilise the ecosystem (paradox of enrichment)? |
 | `asexual_only.toml` | Does sex speed up adaptation here (Fisher–Muller)? |

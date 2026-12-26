@@ -140,3 +140,40 @@ def test_v1_snapshots_load_and_keep_v1_rules():
     cfg = v1.cfg
     assert (cfg.engulf_ratio, cfg.gut_capacity, cfg.light_saturation, cfg.low_reynolds) == (0.0, 0.0, 0.0, False)
     v1.step(10)
+
+
+@pytest.mark.parametrize("fair", [True, False])
+def test_free_places_in_a_full_dish_go_to_budding_and_mating_alike(fair):
+    w = World(WorldConfig.from_dict({"seed": 5, "fair_birth_slots": fair, "stats_interval": 1000}))
+    w.step(1)
+    O, cfg = w.orgs, w.cfg
+    n = len(O)
+    cfg.max_organisms = n + 20  # room for 20 births
+    # Everyone is mature, old enough and well fed, so everyone is ready to reproduce...
+    O.repro_timer[:] = 0
+    O.age[:] = np.maximum(O.age, cfg.min_repro_age)
+    O.energy[:] = 1e3
+    # ...and half of them are paired up to mate.
+    pairs = [(i, i + 1) for i in range(0, n // 2, 2)]
+    w._mating = lambda *args: pairs
+    before = dict(w.counters)
+    w.step(1)
+    births, matings, deaths, blocked = (w.counters[k] - before[k] for k in ("births", "matings", "deaths",
+                                                                           "births_blocked"))
+    assert 0 < births <= 20 + deaths
+    assert blocked > 0
+    if fair:
+        assert 0 < matings < births  # budding parents and mated pairs both get places
+    else:
+        assert matings == 0  # v0.1: budding parents took every place
+
+
+def test_reseeding_is_counted_in_the_statistics():
+    cfg = {"seed": 2, "initial_organisms": 3, "stats_interval": 10}
+    on = World(WorldConfig.from_dict(cfg))
+    on.step(60)
+    assert on.totals["reseeds"] + on.counters["reseeds"] == 1  # at tick 50, with 3 organisms left
+    assert sum(r["reseeds"] for r in on.history) == 1
+    off = World(WorldConfig.from_dict({**cfg, "auto_reseed": False}))
+    off.step(60)
+    assert off.totals["reseeds"] + off.counters["reseeds"] == 0

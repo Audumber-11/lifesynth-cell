@@ -219,8 +219,11 @@ advantage of multicellularity. **Brownian motion** is added with amplitude ∝ �
   engulfer cell is a refuge. Capture succeeds with probability `feeding capacity × attack × cell area`
   (at most one prey per predator per tick). The whole prey (reserve, vacuoles and structure) is
   assimilated at the meat efficiency into the predator's vacuoles and the rest returns to the water;
-  no corpse is left. Gape-limited protists typically eat prey up to about their own size
-  (*Hansen, Bjørnsen & Hansen 1994*).
+  no corpse is left. Real protist predators feed best on prey smaller than themselves: the linear
+  size ratio between a predator and its optimal prey is about 1:1 for a dinoflagellate, 3:1 for
+  other flagellates and 8:1 for ciliates (*Hansen, Bjørnsen & Hansen 1994*). The default gape (prey
+  up to the mass of one predator cell) is therefore at the generous, dinoflagellate end; a 3:1
+  length ratio corresponds to `engulf_ratio` ≈ 0.04 (1/27 of the mass).
 - **Biting (nibbling)**: prey that cannot be swallowed, or that escapes capture, is bitten. The
   bite drains its reserve and wounds its tissue (`bite_damage`).
 - **Size refuge**: the bite strength is multiplied by `clip(2·m_pred/m_prey − 0.5, 0, 1)`. Prey up to

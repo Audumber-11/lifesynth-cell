@@ -1,6 +1,6 @@
 # The rules of v0.1.0: Kleiber scaling, linear light response, swimming with momentum, no food
-# vacuoles, no engulfment and no barcode mutation. With the same seed this reproduces a v0.1.0 run
-# exactly. Combine it with another experiment, e.g.
+# vacuoles, no engulfment, no barcode mutation, and budding parents first at the population cap.
+# With the same seed this reproduces a v0.1.0 run exactly. Combine it with another experiment, e.g.
 #   lifesynth run --config experiments/legacy_v0_1.toml --set preset=primordial --seed 3
 [world]
 kleiber_exponent = 0.75
@@ -9,3 +9,4 @@ low_reynolds = false
 engulf_ratio = 0.0
 gut_capacity = 0.0
 barcode_mutation_rate = 0.0
+fair_birth_slots = false

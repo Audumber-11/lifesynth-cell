@@ -33,6 +33,7 @@ LEGACY_V0_1: dict[str, Any] = {
     "engulf_ratio": 0.0,
     "gut_capacity": 0.0,
     "barcode_mutation_rate": 0.0,
+    "fair_birth_slots": False,
 }
 
 
@@ -66,11 +67,17 @@ class WorldConfig:
     )
     initial_organisms: int = P(140, "Organisms seeded at t=0.", "world", 0, 2000)
     initial_algae: int = P(700, "Algae particles seeded at t=0.", "world", 0, 5000)
-    max_organisms: int = P(1400, "Hard population cap (performance guard). At the cap, which ready parents "
-                                 "reproduce is decided at random.", "world", 50, 10000)
+    max_organisms: int = P(1400, "Hard population cap (performance guard). Births beyond it are refused and "
+                                 "counted as births_blocked.", "world", 50, 10000)
+    fair_birth_slots: bool = P(
+        True, "At the population cap, budding parents and mated pairs compete for the free places at random. "
+        "Off = budding parents go first, as in v0.1, so mating stops in a full dish.", "world", live=True,
+        evidence="placeholder",
+    )
     max_food: int = P(3500, "Cap on algae + detritus particles.", "world", 100, 20000)
     auto_reseed: bool = P(
-        True, "If life goes extinct, re-seed ancestral cells ('abiogenesis').", "world", live=True
+        True, "When fewer than 5 organisms are left, re-seed a new lineage of the ancestral protist every 50 ticks "
+        "('abiogenesis'). Each re-seed is counted as reseeds in the statistics.", "world", live=True
     )
 
     # ------------------------------------------------------------------ light (energy source)
@@ -102,7 +109,7 @@ class WorldConfig:
     )
     michaelis_k: float = P(
         0.35, "Half-saturation constant K for nutrient uptake (Michaelis-Menten / Monod).", "chemistry", 0.01, 5.0,
-        live=True, step=0.05, unit="nutrient units", evidence="validated", source="Monod 1949",
+        live=True, step=0.05, unit="nutrient units", evidence="plausible", source="Monod 1949",
     )
     pheromone_diffusion: float = P(0.2, "Pheromone diffusion coefficient.", "chemistry", 0.0, 0.24, live=True,
                                    unit="per tick", evidence="plausible", source="Fick's law of diffusion")
@@ -158,7 +165,8 @@ class WorldConfig:
                              500, unit="ticks", evidence="placeholder")
     eat_rate: float = P(0.06, "Biomass a phagocyte can ingest per tick.", "physiology", 0.0, 0.5,
                         unit="biomass units per tick", evidence="plausible", source="Holling 1959")
-    attack_rate: float = P(0.04, "Biomass a phagocyte can bite from prey per tick.", "physiology", 0.0, 0.5,
+    attack_rate: float = P(0.04, "Biomass a phagocyte can bite from prey per tick. Biting only: engulfment is set "
+                           "by engulf_ratio, so a dish without predation needs both at 0.", "physiology", 0.0, 0.5,
                            unit="biomass units per tick", evidence="plausible", source="Holling 1959")
     bite_damage: float = P(0.5, "Tissue damage per unit of biomass bitten (relative to body mass).", "physiology",
                            0.0, 5.0, live=True, evidence="placeholder")
@@ -166,7 +174,8 @@ class WorldConfig:
                           live=True, evidence="plausible", source="Boraas et al. 1998")
     engulf_ratio: float = P(
         1.0, "Gape limit: prey up to this multiple of the mass of one of the predator's cells, without spines, can "
-        "be swallowed whole. 0 = biting only, as in v0.1.", "physiology", 0.0, 3.0, live=True, step=0.05,
+        "be swallowed whole. 0 = biting only, as in v0.1. attack_rate does not affect engulfment.", "physiology",
+        0.0, 3.0, live=True, step=0.05,
         unit="x predator cell mass",
         evidence="plausible", source="Hansen, Bjornsen & Hansen 1994",
     )

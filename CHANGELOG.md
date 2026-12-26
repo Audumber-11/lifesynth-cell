@@ -65,6 +65,22 @@ v0.1 load with them.
   The settings drawer fits narrow screens too.
 - The frontend builds with Vite 8 (was 6), and CI uploads artifacts with `actions/upload-artifact` v7.
 
+### Fixed
+- **Mating no longer stops in a full dish.** At the population cap, budding parents took every free place
+  before mated pairs got any, so sexual reproduction vanished once the dish was full. Budding parents and mated
+  pairs now compete for the free places at random (`fair_birth_slots`; off in `config.LEGACY_V0_1`). Runs that
+  never reach the cap are unchanged.
+- **Re-seeding is visible.** `auto_reseed` acts as soon as fewer than 5 organisms are left, not only after an
+  extinction as its description said. The description now says so, and each re-seed is counted in the
+  statistics (`reseeds` in `history.csv`).
+- `attack_rate` and `engulf_ratio` now say that they are independent: a dish without predation needs both at 0.
+- `michaelis_k` is labelled *plausible*, not *validated*: the validation study tests Monod growth in the Gene
+  Lab cell, not nutrient uptake in the dish.
+- `experiments/phagotrophy.toml` names a clean control (`size_refuge_on.toml`); `primordial.toml` also raises
+  the mutation rate.
+- The biology notes quote Hansen, Bjørnsen & Hansen (1994) correctly: protists' optimal prey are 1:1 to 8:1
+  smaller by length, not "up to about their own size".
+
 ## [0.1.0] - 2026-11-30
 First public release.
 

@@ -836,6 +836,13 @@ export class App {
         }
       };
     });
+    // From 691 to 1199px wide the inspector opens below the toolbar (ui.css). The toolbar wraps to a different
+    // number of rows at each width, so its bottom edge is kept in a CSS variable.
+    const toolbar = $("#toolbar");
+    new ResizeObserver(() => {
+      const r = toolbar.getBoundingClientRect();
+      if (r.height) document.documentElement.style.setProperty("--toolbar-bottom", `${Math.ceil(r.bottom)}px`);
+    }).observe(toolbar);
     const control = (body) => this.client.post("/api/control", body).catch((e) => this.toast(e.message, { kind: "error" }));
     $("#btn-play").onclick = () => control({ action: "toggle" });
     $("#btn-step").onclick = () => control({ action: "step", value: 1 });

@@ -84,6 +84,9 @@ v0.1 load with them.
   the mutation rate.
 - The biology notes quote Hansen, Bjørnsen & Hansen (1994) correctly: protists' optimal prey are 1:1 to 8:1
   smaller by length, not "up to about their own size".
+- The dish toolbar no longer collapses when the organism inspector opens on screens 691 to 1199px wide. It
+  used to shrink into a narrow column whose controls slid under the inspector. Now the toolbar stays as it is
+  and the inspector opens below it.
 
 ## [0.1.0] - 2026-11-30
 First public release.

@@ -414,6 +414,16 @@ body.booting .boot-float.show { opacity: 1; visibility: visible; transform: tran
   .tabs button span { display: none; }
   .tabs button { padding: 6px 9px; }
 }
+/* Tablets and small laptops: beside the inspector the toolbar had too little room and collapsed into a
+   column. So the toolbar keeps the width and rows it has with the inspector closed, and the inspector
+   opens below it. app.js keeps --toolbar-bottom, the toolbar's bottom edge, up to date. */
+@media (690px < width < 1200px) {
+  #right:not(.hidden) ~ #toolbar { max-width: calc(100vw - 362px); }
+  #right { top: calc(var(--toolbar-bottom, 195px) + 10px); }
+}
+@media (690px < width <= 800px) {
+  #right:not(.hidden) ~ #toolbar { max-width: calc(100vw - 20px); }
+}
 /* Phones: the bar takes two rows and grows from 56px to 88px.
    Row 1: the tabs, then the engine status. Row 2: the day, then the time controls, with help at the
    right edge so its menu still opens on screen. The clock's parts join the bar's rows (display: contents)

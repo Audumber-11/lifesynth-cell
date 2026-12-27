@@ -40,6 +40,8 @@ v0.1 load with them.
   first pull request in 15 minutes and paths for biologists who don't code and for teachers.
 - A structured Biology proposal form: mechanism, equation, parameters with values, units and sources,
   expected pattern or validation test, and references.
+- A contributor roadmap in the README: priorities in three phases, and a starter task for each role
+  (biologist, developer, 3D artist, educator).
 - Tooltips on touch screens. A long press on anything with a tooltip shows it without pressing it, and a
   tap on something that does nothing else when tapped (a stat tile, a label, an ⓘ button) shows its
   tooltip. A tap anywhere, or on the tooltip, hides it.

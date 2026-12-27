@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-27
 Phase 1: biology fixes that a reviewer would catch, a faster first minute in the web app, and an easier path
 for contributors. Settings that reproduce v0.1.0 exactly are in `config.LEGACY_V0_1`, and snapshots saved by
 v0.1 load with them.
@@ -85,7 +87,7 @@ v0.1 load with them.
 - **Mating no longer stops in a full dish.** At the population cap, budding parents took every free place
   before mated pairs got any, so sexual reproduction vanished once the dish was full. Budding parents and mated
   pairs now compete for the free places at random (`fair_birth_slots`; off in `config.LEGACY_V0_1`). Runs that
-  never reach the cap are unchanged.
+  never reach the cap are unchanged, and `fair_birth_slots = false` reproduces earlier Phase 1 runs exactly.
 - **Re-seeding is visible.** `auto_reseed` acts as soon as fewer than 5 organisms are left, not only after an
   extinction as its description said. The description now says so, and each re-seed is counted in the
   statistics (`reseeds` in `history.csv`).
@@ -96,6 +98,8 @@ v0.1 load with them.
   the mutation rate.
 - The biology notes quote Hansen, Bjørnsen & Hansen (1994) correctly: protists' optimal prey are 1:1 to 8:1
   smaller by length, not "up to about their own size".
+- The biology notes no longer say that, with metabolic exponent 1, multicellularity still evolves "though less
+  often". Colonies arise, but they stay a minority unless engulfers are common.
 - The dish toolbar no longer collapses when the organism inspector opens on screens 691 to 1199px wide. It
   used to shrink into a narrow column whose controls slid under the inspector. Now the toolbar stays as it is
   and the inspector opens below it.
@@ -147,5 +151,6 @@ First public release.
 - `docs/systems-biology.md`: model description, classroom exercises and references.
 - Tests (41), CI, GitHub Pages workflow, Docker image, community docs.
 
-[Unreleased]: https://github.com/vishalbhoir18/lifesynth-cell/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vishalbhoir18/lifesynth-cell/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/vishalbhoir18/lifesynth-cell/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vishalbhoir18/lifesynth-cell/releases/tag/v0.1.0

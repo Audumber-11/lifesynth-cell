@@ -93,6 +93,10 @@ v0.1 load with them.
 - The dish toolbar no longer collapses when the organism inspector opens on screens 691 to 1199px wide. It
   used to shrink into a narrow column whose controls slid under the inspector. Now the toolbar stays as it is
   and the inspector opens below it.
+- On iPhones, tapping a drop-down list or a number field no longer zooms the page in. Safari zooms into form
+  fields smaller than 16px, and the app's were 13px, so the panels were cut off until you pinched back out. On
+  touch screens they are now 16px. Where a list is then too wide for its panel, it moves below its caption or
+  shrinks to fit; this also stops the Gene Lab's experiment list from running off narrow screens.
 
 ## [0.1.0] - 2026-11-30
 First public release.

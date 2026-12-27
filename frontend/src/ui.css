@@ -505,6 +505,23 @@ body.booting .boot-float.show { opacity: 1; visibility: visible; transform: tran
   #lab-info { flex: 1 1 100%; font-size: 11.5px; line-height: 1.35; }
   body:has(#labbar:not(.hidden)) #toasts { top: calc(var(--labbar-bottom, 270px) + 10px); }
 }
+/* Touch screens: iPhone Safari zooms the page in when a form field under 16px gets focus, and the zoomed page
+   cuts off the fixed panels until you pinch back out. So selects and text fields are 16px on touch screens.
+   Where that is too wide for its panel, a select moves below its caption or shrinks to fit; the picker still
+   shows every option in full. */
+@media (hover: none) and (pointer: coarse) {
+  select, textarea, input:not([type=checkbox], [type=radio], [type=range]) { font-size: 16px; padding-block: 3px; } /* as tall as a button */
+  select { max-width: 100%; }
+  .drawer-actions label, .gl-controls label, .release label { max-width: 100%; }
+  .gl-controls label { white-space: nowrap; flex-wrap: wrap; } /* the caption stays whole; the select drops below it */
+  .gl-controls select { min-width: 0; max-width: min(270px, 100%); }
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 690px) {
+  #sel-archetype { max-width: 228px; } /* the longest species name still fits at 16px */
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 359px) {
+  #labbar .group-label { display: none; } /* so the rule and the pattern still share a row */
+}
 @media (max-width: 400px) {
   .transport { gap: 4px; }
   .speed { padding-left: 0; }

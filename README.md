@@ -151,6 +151,39 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 
 The research behind these choices, and how they compare with The Bibites, multicellularity simulators and Lenia, is in **[docs/research.md](docs/research.md)**.
 
+## 🗺️ Contributor Roadmap
+
+Lifesynth Cell is at **v0.1.0**—a working, reproducible foundation. To grow from an indie prototype into a community-backed biology and education platform, we prioritize work across three horizons. Contributors whose PRs ship in a release are credited as authors on its Zenodo DOI.
+
+### Phase 1 — Validation & Performance *(High Priority)*
+- [ ] **Upgrade `placeholder` rules in [`docs/biology.md`](docs/biology.md):** Replace remaining placeholder kinetics with literature-backed mechanisms and document evidence tiers.
+- [ ] **Empirical benchmark suites:** Add headless TOML benchmarks in `experiments/` comparing evolved colony sizes and division of labour against published *Volvox* and snowflake-yeast trends.
+- [ ] **Accelerate the simulation hot loop (`backend/`):** Vectorize per-tick updates in NumPy and explore an optional Rust (`PyO3` / `maturin`) kernel packaged as both native and Pyodide WebAssembly wheels so larger ecosystems run smoothly in the browser.
+- [ ] **Tighter Gene Lab ↔ Dish coupling:** Unify more of the 16-gene transcription/translation mechanics with heritable dish genomes so regulatory mutations can evolve naturally across generations.
+
+### Phase 2 — Standards & Classroom Adoption *(Mid-Term)*
+- [ ] **Pure-Python SBML Core import/export:** Add a lightweight, Pyodide-compatible SBML subset parser/exporter in the Gene Lab so users can import standard pathways and move models between Lifesynth Cell, COPASI, Tellurium, or VCell.
+- [ ] **Ready-to-teach lab modules:** Publish structured undergraduate practicals (e.g., *Gene Knock-out Competition Assay*, *Monod & Q10 Physiology*, *Multicellularity & Newick Phylogeny*) with student worksheets, preset seeds, and instructor notes.
+- [ ] **Quantitative 2D orthographic view (`frontend/`):** Add a toggleable 2D heatmap/top-down lens alongside the 3D Three.js view for reading nutrient gradients, self-shading, and colony density without perspective clutter.
+- [ ] **Automated browser-engine CI:** Add headless browser tests covering the Pyodide build (`?engine=browser`) alongside existing Python unit tests.
+
+### Phase 3 — Community & Publication *(Long-Term)*
+- [ ] **Curated experiment gallery:** Expand `experiments/` with community-submitted TOML configs and reproducible **Experiment report** write-ups.
+- [ ] **Localization & accessibility:** Translate the guided tour, live narrator, and tooltips, and add colourblind-safe cell and chemical-field palettes.
+- [ ] **Peer-reviewed software paper:** Build toward a **JOSS** (Journal of Open Source Software) or **JOSE** (Journal of Open Source Education) submission by maintaining iterative public development, test coverage, and documented classroom/research adoption.
+
+### Pick a Priority by Role
+
+| Role | High-Impact Starter Task | Suggested Issue Label |
+| --- | --- | --- |
+| 🧑‍🔬 **Biologist** | Audit one `plausible` or `placeholder` mechanism in `docs/biology.md` via the **Biology proposal** template | `biology-validation` |
+| 🐍 **Python / Rust Dev** | Profile `lifesynth bench` and vectorize a bottleneck in `backend/world.py` | `performance` |
+| 🌐 **Frontend Dev** | Prototype the 2D chemical-field heatmap toggle or colourblind-safe palette in `frontend/` | `frontend` · `good first issue` |
+| 🎨 **3D Artist** | Refine procedural organelle detail or LOD meshes in `blender/build_models.py` | `3d-assets` |
+| 🧑‍🏫 **Educator / Student** | Contribute a 45-minute undergraduate lab protocol + preset TOML file in `experiments/` | `education` · `good first issue` |
+
+> See [`ROADMAP.md`](ROADMAP.md) for detailed technical notes and open discussions, or browse [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) to claim a task.
+
 ## Contribute
 
 This project is meant to be **built in public by biologists, programmers, 3D artists and educators together**. Some ways in:

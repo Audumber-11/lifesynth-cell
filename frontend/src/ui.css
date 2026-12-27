@@ -505,6 +505,56 @@ body.booting .boot-float.show { opacity: 1; visibility: visible; transform: tran
   #lab-info { flex: 1 1 100%; font-size: 11.5px; line-height: 1.35; }
   body:has(#labbar:not(.hidden)) #toasts { top: calc(var(--labbar-bottom, 270px) + 10px); }
 }
+/* Gene Lab on phones: one column, and the lab scrolls as a single page, so no panel inside it scrolls on its
+   own. The layer boxes sit three or two to a row, the sliders stretch, the omics bars and the time-course charts
+   take the full width, the network's labels grow as it shrinks, and the DNA editor covers the lab wherever it is
+   scrolled to. */
+@media (max-width: 690px) {
+  .overlay.genelab { padding: 12px; }
+  .gl, .gl-grid { flex: none; } /* full height, so the overlay scrolls instead of squeezing the panels */
+  .gl-head { padding-right: 0; }
+  .gl-head h2 { padding-right: 42px; } /* clear of the close button */
+  .gl-head h2 small { display: block; margin: 2px 0 0; }
+  .gl-pipeline { flex: 1 1 100%; display: grid; gap: 4px; align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  .gl-pipeline .arrow { align-self: center; }
+  .gl-pipeline .step { min-width: 0; }
+  .gl-pipeline > .arrow:nth-of-type(3) { display: none; } /* the row ends there */
+  /* a list too wide for its row drops below its caption, and shrinks if it is still too wide */
+  .gl-controls label, .release label { max-width: 100%; white-space: nowrap; flex-wrap: wrap; }
+  .gl-controls select, .release select { min-width: 0; max-width: min(270px, 100%); }
+  .gl-controls label:has(> input[type=range]) { flex: 1 1 140px; }
+  .gl-controls label:has(> input[type=range]) > input { flex: 1 1 auto; width: 0; min-width: 60px; height: 28px; margin: 0; }
+  .gl-controls label > output { min-width: 4ch; }
+  .gl-grid { grid-template-columns: minmax(0, 1fr); }
+  .gl-col { max-height: none; overflow: visible; }
+  .gene-ctl .ko, .gene-ctl .dna { order: -1; } /* the two buttons stay together when a slider wraps */
+  .gene-ctl label { flex: 1 1 130px; }
+  .gene-ctl input[type=range] { flex: 1 1 auto; width: 0; min-width: 60px; }
+  #gl-net text { font-size: 13px; } /* in the diagram's own units, which shrink with it */
+  #gl-net text.sense { font-size: 10px; }
+  #gl-net text.band { font-size: 11px; }
+  .omics-grid, .tc-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+  .eco .fcrow { grid-template-columns: minmax(0, 1fr) 56px; height: auto; row-gap: 2px; margin-bottom: 6px; }
+  .eco .fcrow .k { grid-column: 1 / -1; white-space: normal; } /* the trait's name in full, above its bar */
+  .gl-dna { position: fixed; inset: 107px 11px 11px; place-items: start stretch; } /* over the lab as you see it */
+  .dna-card { padding: 12px; }
+  .dna-head { padding-right: 40px; }
+  .codon .bases i { font-size: 16px; padding: 3px 4px; } /* big enough to tap */
+}
+@media (max-width: 430px) {
+  .gl-pipeline { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .gl-pipeline > .arrow:nth-of-type(3) { display: block; }
+  .gl-pipeline > .arrow:nth-of-type(2n) { display: none; } /* rows of two */
+  .gl-story dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .gl-story dd { margin-bottom: 7px; }
+  #gl-net text { font-size: 17px; } /* still inside its circle */
+  #gl-net text.sense { font-size: 12px; }
+  #gl-net text.band { font-size: 13px; }
+}
+@media (max-width: 359px) {
+  .gl-steps { grid-template-columns: minmax(0, 1fr); } /* each step on one row, so its words don't wrap one by one */
+}
 /* Touch screens: iPhone Safari zooms the page in when a form field under 16px gets focus, and the zoomed page
    cuts off the fixed panels until you pinch back out. So selects and text fields are 16px on touch screens.
    Where that is too wide for its panel, a select moves below its caption or shrinks to fit; the picker still

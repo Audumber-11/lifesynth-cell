@@ -15,7 +15,7 @@ const GLOSSARY = {
   Ecology: "How the strain does in the dish, competing against its unmodified relatives.",
 };
 const STEPS = [
-  ["Make a genetic change", "Pick an experiment, or edit any gene on the left", ".gl-genome"],
+  ["Make a genetic change", "Pick an experiment, or edit any gene below", ".gl-genome"],
   ["Choose the conditions", "Light, food, starvation, drugs…", ".gl-controls"],
   ["Read the layers", "What happened, the network, omics bars and time course", ".gl-center"],
   ["Test fitness in the dish", "Release the strain next to unmodified controls", ".gl-right"],

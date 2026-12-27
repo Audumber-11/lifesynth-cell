@@ -73,6 +73,12 @@ v0.1 load with them.
 - The CA Lab bar fits on phones. At 690px wide and below it is in rows: the rule and the pattern; reset,
   play and speed; the two Lenia sliders side by side, with longer tracks; then the status line. On a
   375px phone it takes 4 rows instead of 5 (6 at 320px). Pop-ups now open below the bar, not on top of it.
+- The Gene Lab fits on phones. At 690px wide and below it is one column that scrolls as a single page.
+  Before, its three panels were squeezed into a strip about 22px high, the middle one 22px wide, so its text
+  spilled out, and the narrowest phones scrolled sideways. The layer boxes now sit two or three to a row, the
+  sliders stretch to the width, the omics bars and time-course charts use the full width, and the network's
+  labels are larger. The DNA editor opens where you are, not out of sight at the top of the lab. The first
+  step and the start of the story no longer say that the genes are on the left.
 - The frontend builds with Vite 8 (was 6), and CI uploads artifacts with `actions/upload-artifact` v7.
 
 ### Fixed

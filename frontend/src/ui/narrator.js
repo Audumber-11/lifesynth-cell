@@ -95,7 +95,7 @@ function describeMutation(m, genes) {
 export function geneLabStory(r, info) {
   const genes = Object.fromEntries(info.genes.map((g) => [g.key, g]));
   if (!r.mutations.length) {
-    return [["Start", "This is the <b>wild type</b>, the unmodified reference cell. Choose an experiment above, or change a gene on the left, and this panel will explain the effect layer by layer."]];
+    return [["Start", "This is the <b>wild type</b>, the unmodified reference cell. Choose an experiment above, or change one of the genes, and this panel will explain the effect layer by layer."]];
   }
   const rows = [];
   rows.push(["Genome", `You ${r.mutations.map((m) => describeMutation(m, genes)).join("; ")}.`]);

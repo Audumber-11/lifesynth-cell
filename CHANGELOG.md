@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-27
 Phase 1: biology fixes that a reviewer would catch, a faster first minute in the web app, and an easier path
 for contributors. Settings that reproduce v0.1.0 exactly are in `config.LEGACY_V0_1`, and snapshots saved by
 v0.1 load with them.
@@ -38,6 +40,11 @@ v0.1 load with them.
   first pull request in 15 minutes and paths for biologists who don't code and for teachers.
 - A structured Biology proposal form: mechanism, equation, parameters with values, units and sources,
   expected pattern or validation test, and references.
+- A contributor roadmap in the README: priorities in three phases, and a starter task for each role
+  (biologist, developer, 3D artist, educator).
+- Tooltips on touch screens. A long press on anything with a tooltip shows it without pressing it, and a
+  tap on something that does nothing else when tapped (a stat tile, a label, an ⓘ button) shows its
+  tooltip. A tap anywhere, or on the tooltip, hides it.
 
 ### Changed
 - **Metabolic scaling**: the default `kleiber_exponent` is now 1, so every cell pays its own upkeep, as in
@@ -63,13 +70,26 @@ v0.1 load with them.
 - The top bar fits on phones. At 690px wide and below it takes two rows (the tabs and engine status,
   then the day and the time controls), so play, step, speed, settings and help are no longer cut off.
   The settings drawer fits narrow screens too.
+- The dish toolbar and the organism inspector fit on phones. At 690px wide and below the toolbar is one
+  row that you swipe sideways, instead of up to six rows over the dish, and the inspector is a sheet
+  along the bottom of the screen, with the organism's name, follow and close buttons always in view.
+  The sheet gets shorter while the camera follows an organism, so the organism stays in sight.
+- The CA Lab bar fits on phones. At 690px wide and below it is in rows: the rule and the pattern; reset,
+  play and speed; the two Lenia sliders side by side, with longer tracks; then the status line. On a
+  375px phone it takes 4 rows instead of 5 (6 at 320px). Pop-ups now open below the bar, not on top of it.
+- The Gene Lab fits on phones. At 690px wide and below it is one column that scrolls as a single page.
+  Before, its three panels were squeezed into a strip about 22px high, the middle one 22px wide, so its text
+  spilled out, and the narrowest phones scrolled sideways. The layer boxes now sit two or three to a row, the
+  sliders stretch to the width, the omics bars and time-course charts use the full width, and the network's
+  labels are larger. The DNA editor opens where you are, not out of sight at the top of the lab. The first
+  step and the start of the story no longer say that the genes are on the left.
 - The frontend builds with Vite 8 (was 6), and CI uploads artifacts with `actions/upload-artifact` v7.
 
 ### Fixed
 - **Mating no longer stops in a full dish.** At the population cap, budding parents took every free place
   before mated pairs got any, so sexual reproduction vanished once the dish was full. Budding parents and mated
   pairs now compete for the free places at random (`fair_birth_slots`; off in `config.LEGACY_V0_1`). Runs that
-  never reach the cap are unchanged.
+  never reach the cap are unchanged, and `fair_birth_slots = false` reproduces earlier Phase 1 runs exactly.
 - **Re-seeding is visible.** `auto_reseed` acts as soon as fewer than 5 organisms are left, not only after an
   extinction as its description said. The description now says so, and each re-seed is counted in the
   statistics (`reseeds` in `history.csv`).
@@ -80,6 +100,15 @@ v0.1 load with them.
   the mutation rate.
 - The biology notes quote Hansen, Bjørnsen & Hansen (1994) correctly: protists' optimal prey are 1:1 to 8:1
   smaller by length, not "up to about their own size".
+- The biology notes no longer say that, with metabolic exponent 1, multicellularity still evolves "though less
+  often". Colonies arise, but they stay a minority unless engulfers are common.
+- The dish toolbar no longer collapses when the organism inspector opens on screens 691 to 1199px wide. It
+  used to shrink into a narrow column whose controls slid under the inspector. Now the toolbar stays as it is
+  and the inspector opens below it.
+- On iPhones, tapping a drop-down list or a number field no longer zooms the page in. Safari zooms into form
+  fields smaller than 16px, and the app's were 13px, so the panels were cut off until you pinched back out. On
+  touch screens they are now 16px. Where a list is then too wide for its panel, it moves below its caption or
+  shrinks to fit; this also stops the Gene Lab's experiment list from running off narrow screens.
 
 ## [0.1.0] - 2026-11-30
 First public release.
@@ -124,5 +153,6 @@ First public release.
 - `docs/systems-biology.md`: model description, classroom exercises and references.
 - Tests (41), CI, GitHub Pages workflow, Docker image, community docs.
 
-[Unreleased]: https://github.com/vishalbhoir18/lifesynth-cell/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vishalbhoir18/lifesynth-cell/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/vishalbhoir18/lifesynth-cell/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vishalbhoir18/lifesynth-cell/releases/tag/v0.1.0

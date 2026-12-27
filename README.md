@@ -153,7 +153,7 @@ The research behind these choices, and how they compare with The Bibites, multic
 
 ## 🗺️ Contributor Roadmap
 
-Lifesynth Cell is at **v0.1.0**—a working, reproducible foundation. To grow from an indie prototype into a community-backed biology and education platform, we prioritize work across three horizons. Contributors whose PRs ship in a release are credited as authors on its Zenodo DOI.
+Lifesynth Cell is at **v0.2.0**—a working, reproducible foundation. To grow from an indie prototype into a community-backed biology and education platform, we prioritize work across three horizons. Contributors whose PRs ship in a release are credited as authors on its Zenodo DOI.
 
 ### Phase 1 — Validation & Performance *(High Priority)*
 - [ ] **Upgrade `placeholder` rules in [`docs/biology.md`](docs/biology.md):** Replace remaining placeholder kinetics with literature-backed mechanisms and document evidence tiers.
@@ -177,7 +177,7 @@ Lifesynth Cell is at **v0.1.0**—a working, reproducible foundation. To grow fr
 | Role | High-Impact Starter Task | Suggested Issue Label |
 | --- | --- | --- |
 | 🧑‍🔬 **Biologist** | Audit one `plausible` or `placeholder` mechanism in `docs/biology.md` via the **Biology proposal** template | `biology-validation` |
-| 🐍 **Python / Rust Dev** | Profile `lifesynth bench` and vectorize a bottleneck in `backend/world.py` | `performance` |
+| 🐍 **Python / Rust Dev** | Profile `lifesynth bench` and vectorize a bottleneck in `backend/lifesynth/world.py` | `performance` |
 | 🌐 **Frontend Dev** | Prototype the 2D chemical-field heatmap toggle or colourblind-safe palette in `frontend/` | `frontend` · `good first issue` |
 | 🎨 **3D Artist** | Refine procedural organelle detail or LOD meshes in `blender/build_models.py` | `3d-assets` |
 | 🧑‍🏫 **Educator / Student** | Contribute a 45-minute undergraduate lab protocol + preset TOML file in `experiments/` | `education` · `good first issue` |

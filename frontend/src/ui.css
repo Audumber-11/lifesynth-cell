@@ -143,6 +143,12 @@ li.predation .e-ico { color: #ff6f6f; }
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5); white-space: pre-line; animation: fadein 0.12s ease;
 }
 @keyframes fadein { from { opacity: 0; transform: translateY(-2px); } }
+/* Touch screens: a long press shows the tip (tips.js), so it must not also select text or open a callout.
+   A tip shown by touch takes taps, so tapping it hides it without pressing what is under it. */
+.tip.touch { pointer-events: auto; -webkit-user-select: none; user-select: none; }
+@media (hover: none) {
+  [data-tip] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
 
 /* ---------------------------------------------------------------- toasts */
 #toasts {
@@ -414,6 +420,16 @@ body.booting .boot-float.show { opacity: 1; visibility: visible; transform: tran
   .tabs button span { display: none; }
   .tabs button { padding: 6px 9px; }
 }
+/* Tablets and small laptops: beside the inspector the toolbar had too little room and collapsed into a
+   column. So the toolbar keeps the width and rows it has with the inspector closed, and the inspector
+   opens below it. app.js keeps --toolbar-bottom, the toolbar's bottom edge, up to date. */
+@media (690px < width < 1200px) {
+  #right:not(.hidden) ~ #toolbar { max-width: calc(100vw - 362px); }
+  #right { top: calc(var(--toolbar-bottom, 195px) + 10px); }
+}
+@media (690px < width <= 800px) {
+  #right:not(.hidden) ~ #toolbar { max-width: calc(100vw - 20px); }
+}
 /* Phones: the bar takes two rows and grows from 56px to 88px.
    Row 1: the tabs, then the engine status. Row 2: the day, then the time controls, with help at the
    right edge so its menu still opens on screen. The clock's parts join the bar's rows (display: contents)
@@ -436,6 +452,125 @@ body.booting .boot-float.show { opacity: 1; visibility: visible; transform: tran
   #right, #toolbar, #labbar, .drawer, .overlay { top: 106px; }
   #toasts { top: 164px; }
   .drawer { max-width: calc(100vw - 20px); } /* settings is reachable now, so its drawer must fit too */
+}
+/* Phones: the dish toolbar is one row that you swipe sideways, and the inspector is a sheet along the
+   bottom, so the dish stays in view between them. Every control keeps its label and its tooltip. */
+@media (max-width: 690px) {
+  /* Toolbar: one row, 47px tall. It keeps its full width while the inspector is open. A fade at the right
+     edge (::after, pinned there until the row ends) shows that it goes on; ::before is the left inset. */
+  #toolbar, #right:not(.hidden) ~ #toolbar {
+    left: 10px; right: 10px; max-width: none; flex-wrap: nowrap; gap: 12px; padding: 6px 0;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+    scroll-snap-type: x proximity; scroll-padding-inline: 10px;
+  }
+  #toolbar::-webkit-scrollbar { display: none; }
+  #toolbar::before, #toolbar::after { content: ""; flex: none; align-self: stretch; margin: -6px 0; position: sticky; z-index: 1; pointer-events: none; }
+  #toolbar::before { width: 10px; margin-right: -12px; left: 0; background: linear-gradient(90deg, rgba(8, 22, 32, 0.9), rgba(8, 22, 32, 0)); }
+  #toolbar::after { width: 30px; margin-left: -12px; right: 0; background: linear-gradient(90deg, rgba(8, 22, 32, 0), rgba(8, 22, 32, 0.92) 70%); }
+  #toolbar .group { flex: none; flex-wrap: nowrap; }
+  #toolbar .group > *, .spawn > * { flex: none; scroll-snap-align: start; }
+  #toolbar button, #toolbar select, #toolbar .chip { height: 33px; white-space: nowrap; }
+  #toolbar .group-label { white-space: nowrap; }
+  #tools:not(.hidden) + .group { padding-left: 12px; border-left: 1px solid var(--line); }
+  #sel-archetype { max-width: 196px; text-overflow: ellipsis; } /* room for the species name; the picker lists the roles too */
+  #tools button.active { box-shadow: 0 0 0 1px var(--accent), 0 0 10px var(--accent-glow); } /* the row clips a wider glow */
+
+  /* Inspector: a sheet at the bottom, at most 42% of the screen, centred and no wider than 520px.
+     Its header (name, follow, close) stays at the top while the rest scrolls. */
+  #right {
+    top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-width: 520px; margin: 0 auto; padding: 0 12px 12px;
+    max-height: min(42vh, calc(100vh - 170px)); max-height: min(42dvh, calc(100dvh - 170px));
+    overscroll-behavior: contain; box-shadow: 0 -8px 36px rgba(0, 0, 0, 0.45); transition: max-height 0.25s var(--ease);
+    background: rgba(8, 22, 32, 0.92); /* it sits over the busiest part of the dish */
+  }
+  /* while the camera follows the organism, the sheet is shorter so the organism stays in view above it */
+  #right:has(#insp-follow.active) { max-height: min(30vh, calc(100vh - 170px)); max-height: min(30dvh, calc(100dvh - 170px)); }
+  #right .insp-head {
+    position: sticky; top: 0; z-index: 2; margin: 0 -12px 8px; padding: 12px 12px 8px;
+    background: var(--panel-solid); border-bottom: 1px solid var(--line);
+  }
+  #right svg.body, #right svg.brain { display: block; max-width: 400px; margin: 0 auto; }
+}
+/* Phones: the CA Lab bar wraps into rows: the rule and pattern, then reset, play and speed (as many as fit),
+   then the Lenia sliders side by side, then the status line. Nothing scrolls sideways, so a drag on a slider
+   only moves the slider. Toasts open below the bar (app.js keeps --labbar-bottom up to date). */
+@media (max-width: 690px) {
+  #labbar { right: 10px; max-width: none; padding: 6px 10px; gap: 6px; }
+  #labbar > .group:first-child { display: contents; } /* its controls wrap with the rest of the bar */
+  #labbar button, #labbar select { height: 33px; }
+  #labbar input[type=range] { flex: 1 1 0; width: 0; min-width: 56px; height: 28px; margin: 0; } /* taller to touch */
+  #labbar > .group:first-child > label { flex: 1 1 120px; } /* speed takes the rest of its row */
+  #lab-params { flex: 1 1 100%; flex-wrap: nowrap; gap: 12px; }
+  #lab-params label { flex: 1 1 0; min-width: 0; }
+  #lab-info { flex: 1 1 100%; font-size: 11.5px; line-height: 1.35; }
+  body:has(#labbar:not(.hidden)) #toasts { top: calc(var(--labbar-bottom, 270px) + 10px); }
+}
+/* Gene Lab on phones: one column, and the lab scrolls as a single page, so no panel inside it scrolls on its
+   own. The layer boxes sit three or two to a row, the sliders stretch, the omics bars and the time-course charts
+   take the full width, the network's labels grow as it shrinks, and the DNA editor covers the lab wherever it is
+   scrolled to. */
+@media (max-width: 690px) {
+  .overlay.genelab { padding: 12px; }
+  .gl, .gl-grid { flex: none; } /* full height, so the overlay scrolls instead of squeezing the panels */
+  .gl-head { padding-right: 0; }
+  .gl-head h2 { padding-right: 42px; } /* clear of the close button */
+  .gl-head h2 small { display: block; margin: 2px 0 0; }
+  .gl-pipeline { flex: 1 1 100%; display: grid; gap: 4px; align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  .gl-pipeline .arrow { align-self: center; }
+  .gl-pipeline .step { min-width: 0; }
+  .gl-pipeline > .arrow:nth-of-type(3) { display: none; } /* the row ends there */
+  /* a list too wide for its row drops below its caption, and shrinks if it is still too wide */
+  .gl-controls label, .release label { max-width: 100%; white-space: nowrap; flex-wrap: wrap; }
+  .gl-controls select, .release select { min-width: 0; max-width: min(270px, 100%); }
+  .gl-controls label:has(> input[type=range]) { flex: 1 1 140px; }
+  .gl-controls label:has(> input[type=range]) > input { flex: 1 1 auto; width: 0; min-width: 60px; height: 28px; margin: 0; }
+  .gl-controls label > output { min-width: 4ch; }
+  .gl-grid { grid-template-columns: minmax(0, 1fr); }
+  .gl-col { max-height: none; overflow: visible; }
+  .gene-ctl .ko, .gene-ctl .dna { order: -1; } /* the two buttons stay together when a slider wraps */
+  .gene-ctl label { flex: 1 1 130px; }
+  .gene-ctl input[type=range] { flex: 1 1 auto; width: 0; min-width: 60px; }
+  #gl-net text { font-size: 13px; } /* in the diagram's own units, which shrink with it */
+  #gl-net text.sense { font-size: 10px; }
+  #gl-net text.band { font-size: 11px; }
+  .omics-grid, .tc-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+  .eco .fcrow { grid-template-columns: minmax(0, 1fr) 56px; height: auto; row-gap: 2px; margin-bottom: 6px; }
+  .eco .fcrow .k { grid-column: 1 / -1; white-space: normal; } /* the trait's name in full, above its bar */
+  .gl-dna { position: fixed; inset: 107px 11px 11px; place-items: start stretch; } /* over the lab as you see it */
+  .dna-card { padding: 12px; }
+  .dna-head { padding-right: 40px; }
+  .codon .bases i { font-size: 16px; padding: 3px 4px; } /* big enough to tap */
+}
+@media (max-width: 430px) {
+  .gl-pipeline { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .gl-pipeline > .arrow:nth-of-type(3) { display: block; }
+  .gl-pipeline > .arrow:nth-of-type(2n) { display: none; } /* rows of two */
+  .gl-story dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .gl-story dd { margin-bottom: 7px; }
+  #gl-net text { font-size: 17px; } /* still inside its circle */
+  #gl-net text.sense { font-size: 12px; }
+  #gl-net text.band { font-size: 13px; }
+}
+@media (max-width: 359px) {
+  .gl-steps { grid-template-columns: minmax(0, 1fr); } /* each step on one row, so its words don't wrap one by one */
+}
+/* Touch screens: iPhone Safari zooms the page in when a form field under 16px gets focus, and the zoomed page
+   cuts off the fixed panels until you pinch back out. So selects and text fields are 16px on touch screens.
+   Where that is too wide for its panel, a select moves below its caption or shrinks to fit; the picker still
+   shows every option in full. */
+@media (hover: none) and (pointer: coarse) {
+  select, textarea, input:not([type=checkbox], [type=radio], [type=range]) { font-size: 16px; padding-block: 3px; } /* as tall as a button */
+  select { max-width: 100%; }
+  .drawer-actions label, .gl-controls label, .release label { max-width: 100%; }
+  .gl-controls label { white-space: nowrap; flex-wrap: wrap; } /* the caption stays whole; the select drops below it */
+  .gl-controls select { min-width: 0; max-width: min(270px, 100%); }
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 690px) {
+  #sel-archetype { max-width: 228px; } /* the longest species name still fits at 16px */
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 359px) {
+  #labbar .group-label { display: none; } /* so the rule and the pattern still share a row */
 }
 @media (max-width: 400px) {
   .transport { gap: 4px; }

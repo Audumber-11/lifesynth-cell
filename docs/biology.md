@@ -106,9 +106,11 @@ digestion   = min(food in vacuoles, digestion_rate · mass · Q10^((T − 20)/10
   way. Across protists metabolic rate scales about linearly with mass; the ¾ power of Kleiber's law
   holds for animals, whose transport networks make large bodies cheaper per cell
   (*DeLong et al. 2010; Kleiber 1932; West, Brown & Enquist 1997*). v0.1 used b = 0.75, which gave
-  colonies a free economy of scale. With b = 1, multicellularity still evolves from the unicellular
-  ancestor, though less often, so the advantages that remain (faster swimming, division of labour,
-  bigger reserves, refuge from engulfers) are the ones that do the work.
+  colonies a free economy of scale. With b = 1, colonies still arise from the unicellular ancestor,
+  but they stay a minority unless engulfers are common. An engulfer swallows only prey no heavier
+  than one of its own cells (`engulf_ratio`), so it cannot swallow a colony of two or more average
+  cells. The advantages that remain (faster swimming, division of labour, bigger reserves, refuge
+  from engulfers) are the ones that do the work.
 - **Gene Lab strains** carry an `upkeep_strain` multiplier (1 for natural organisms): the part of a
   growth change that the virtual cell's income does not explain, such as an expression burden
   (see [systems-biology.md](systems-biology.md)).

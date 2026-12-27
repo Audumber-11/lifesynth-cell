@@ -836,6 +836,17 @@ export class App {
         }
       };
     });
+    // From 691 to 1199px wide the inspector opens below the toolbar, and on phones the toasts open below the
+    // CA Lab bar (ui.css). Both bars wrap to a different number of rows at each width, so their bottom edges
+    // are kept in CSS variables: --toolbar-bottom and --labbar-bottom.
+    const edges = new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const r = target.getBoundingClientRect();
+        if (r.height) document.documentElement.style.setProperty(`--${target.id}-bottom`, `${Math.ceil(r.bottom)}px`);
+      }
+    });
+    edges.observe($("#toolbar"));
+    edges.observe($("#labbar"));
     const control = (body) => this.client.post("/api/control", body).catch((e) => this.toast(e.message, { kind: "error" }));
     $("#btn-play").onclick = () => control({ action: "toggle" });
     $("#btn-step").onclick = () => control({ action: "step", value: 1 });

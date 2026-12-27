@@ -215,10 +215,12 @@ If Lifesynth Cell helps your research or teaching, please cite it ([CITATION.cff
 - To cite Lifesynth Cell in general, use the all-versions DOI
   [10.5281/zenodo.24680214](https://doi.org/10.5281/zenodo.24680214), which always resolves to the latest release.
 - To record the exact version you used, for example in a methods section, cite that release's own DOI from its
-  Zenodo page. For v0.1.0:
+  Zenodo page. For v0.2.0:
 
-  > Bhoir, V. (2026). *Lifesynth Cell: an open, biology-grounded artificial-life laboratory* (Version 0.1.0)
-  > [Computer software]. Zenodo. <https://doi.org/10.5281/zenodo.24680215>
+  > Bhoir, V. (2026). *Lifesynth Cell: an open, biology-grounded artificial-life laboratory* (Version 0.2.0)
+  > [Computer software]. Zenodo. <https://doi.org/10.5281/zenodo.25678104>
+
+  Earlier releases: v0.1.0, <https://doi.org/10.5281/zenodo.24680215>.
 
 ## License
 
